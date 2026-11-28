@@ -152,6 +152,22 @@ test('a playground link starts with the packages of mrlibrary', () => {
 	assert.deepEqual(decode(m.playgroundTexts(code('[]', 'y <- 1\nx <- y'))[0]), ['y <- 1\nx <- y', '2@x']);
 });
 
+test('a playground link without a listing: code, a file, a notebook, a project', () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mr-play-'));
+	fs.mkdirSync(path.join(dir, 'p'));
+	fs.writeFileSync(path.join(dir, 'p', 'util.R'), 'double <- function(x) 2 * x\n');
+	fs.writeFileSync(path.join(dir, 'p', 'main.R'), 'source("util.R")\n');
+	fs.writeFileSync(path.join(dir, 'nb.Rmd'), '```{r}\nx <- 1\n```\n');
+	const link = extra => m.playgroundTexts(`## magic-r request {"kind":"playground", "name":"pu-1", "marks":[], ${extra}}`)[0];
+	assert.deepEqual(playground(link('"prefix":"x <- 1; mean(x)"')), { code: 'x <- 1\nmean(x)', files: undefined, marks: undefined });
+	assert.match(link(`"paths":["${path.join(dir, 'nb.Rmd')}"]`), /&n=nb\.Rmd\}$/);
+	const project = playground(link(`"paths":["${path.join(dir, 'p')}"]`));
+	assert.deepEqual([project.code, project.files], ['source("util.R")', [['util.R', 'double <- function(x) 2 * x']]]);
+	assert.match(link(`"paths":["${path.join(dir, 'p')}"]`), /&n=main\.R\}$/);
+	assert.deepEqual(m.playgroundTexts('## magic-r request {"kind":"playground", "name":"pu-1", "paths":["missing.R"]}'), []);
+	fs.rmSync(dir, { recursive: true });
+});
+
 test('the plain scan finds loads', () => {
 	const { entries } = m.detectByScan(m.parseCode([
 		'## magic-r block 1', 'library(dplyr); require("tidyr") # library(no)',

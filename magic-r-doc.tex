@@ -814,6 +814,23 @@ twice <- function(f, x) f(f(x))
 \end{minted}
 \end{latex}
 
+Code needs no listing to open in the playground. \cmd[flowr]{mrPlay}\TT{[keys]\{code\}} gives the button for code
+(statements split at \TT{;}), \cmd[flowr]{mrPlayFile}\TT{[keys]\{file\}} for an R script or a notebook, which opens
+as one, and \cmd[flowr]{mrPlayProject}\TT{[keys]\{files\}} for several files or a directory, which open as files
+of the project (the first, or \TT{main.R} of a directory, in front). The key \key[flowr]{text}\TT{=\{...\}} makes it a link of
+that text, \key[flowr]{url} shows the address, and \key[flowr]{store}\TT{=\textbackslash cs} keeps it in a macro for
+\TT{\textbackslash href}. \cmd[flowr]{mrPlayLink}\TT{\{text\}\{code\}} and \cmd[flowr]{mrPlayUrl}\TT{[\textbackslash cs]\{code\}}
+are short for them.
+\begin{latex}
+\mrPlay{x <- c(1, 2); mean(x)} \mrPlayLink{the scores}{scores <- c(48, 91)}
+\mrPlayFile[text=notebook.Rmd]{examples/notebook.Rmd}
+\mrPlayProject[text=a project]{examples/project}
+\mrPlayUrl[\scoresurl]{mean(c(48, 91))}\href{\scoresurl}{its mean}
+\end{latex}
+gives \mrPlay{x <- c(1, 2); mean(x)} \mrPlayLink{the scores}{scores <- c(48, 91)},
+\mrPlayFile[text=notebook.Rmd]{examples/notebook.Rmd}, \mrPlayProject[text=a project]{examples/project}, and
+\mrPlayUrl[\scoresurl]{mean(c(48, 91))}\href{\scoresurl}{its mean}.
+
 \subsection{Requesting flowR Queries}
 \backends{node,docker,r} \cmd[flowr]{mrFlowrQuery}\TT{[block=label,path=/json/pointer]\{name\}\{query\}} asks flowR
 any query of its \href{https://github.com/flowr-analysis/flowr/wiki/Query-API}{query API} about a

@@ -2100,6 +2100,12 @@
 % the key mrinclude={name,...}: the playground runs the code of these listings (key mrname) first
 \clist_new:N \l__mr_include_clist
 \lst@Key { mrinclude } { } { \clist_set:Nn \l__mr_include_clist {#1} }
+% a string escaped for JSON
+\cs_new_protected:Npn \__mr_json_escape:N #1
+  {
+    \str_replace_all:Nee #1 { \c_backslash_str } { \c_backslash_str \c_backslash_str }
+    \str_replace_all:Nee #1 { \tl_to_str:n { " } } { \c_backslash_str \tl_to_str:n { " } }
+  }
 \lst@AddToHook { Init }
   {
     \legacy_if_gset_false:n { mr@play }
@@ -2111,9 +2117,7 @@
             \clist_set:Ne \l__mr_marks_clist { \l__mr_slice_tl , \l__mr_arrows_tl }
             \clist_set:Ne \l__mr_libs_clist { \mr@libs }
             \__mr_side_open:Nnn \g__mr_play_iow { play } { \c_true_bool }
-            % escaped for JSON
-            \str_replace_all:Nee \l__mr_prefix_str { \c_backslash_str } { \c_backslash_str \c_backslash_str }
-            \str_replace_all:Nee \l__mr_prefix_str { \tl_to_str:n { " } } { \c_backslash_str \tl_to_str:n { " } }
+            \__mr_json_escape:N \l__mr_prefix_str
             \__mr_request:nnnn { playground } { pg- \int_use:N \mr@lstid } { \int_use:N \mr@lstid }
               {
                 , ~ "file":" \c_sys_jobname_str .mr-play.R", ~ "part":" \int_use:N \mr@lstid ",
@@ -2272,6 +2276,62 @@
 \newcommand\mrPlaceButton[1]{\rlap{\hspace*{\linewidth}\hspace{\mrPlayOffset}\smash{#1}}}
 \lst@AddToHook{EveryPar}{\ifmr@active\ifnum\mr@line=\z@\ifmr@play
   \mrPlaceButton{\hbox{\mr@playlink{}{\mrPlayButton}}}\fi\fi\fi}
+% links into the playground without a listing: \mrPlay[keys]{code} (statements split at ';'),
+% \mrPlayFile[keys]{file} (an R script, or a notebook that opens as one), \mrPlayProject[keys]{files or a
+% directory} (the first file, or main.R of a directory, is the one it opens): the button, with the key
+% text={...} a link of that text, url the address itself, and store=\cs the address in \cs (for \href)
+\ExplSyntaxOn
+\tl_new:N \l__mr_playtext_tl
+\tl_new:N \l__mr_playstore_tl
+\bool_new:N \l__mr_playurl_bool
+\int_new:N \g__mr_play_int
+\str_new:N \l__mr_playcode_str
+\clist_new:N \l__mr_playpaths_clist
+\keys_define:nn { magic-r / play }
+  {
+    text  .tl_set:N = \l__mr_playtext_tl ,
+    url   .bool_set:N = \l__mr_playurl_bool ,
+    url   .default:n = true ,
+    store .tl_set:N = \l__mr_playstore_tl ,
+  }
+\NewDocumentCommand \mrPlay { O { } m }
+  {
+    \str_set:Nn \l__mr_playcode_str {#2}
+    \__mr_json_escape:N \l__mr_playcode_str
+    \__mr_play:ne {#1} { "prefix":" \l__mr_playcode_str " }
+  }
+\NewDocumentCommand \mrPlayProject { O { } m }
+  {
+    \clist_set:Nn \l__mr_playpaths_clist {#2}
+    \__mr_play:ne {#1} { "paths": \__mr_json_list:N \l__mr_playpaths_clist }
+  }
+\cs_set_eq:NN \mrPlayFile \mrPlayProject
+\NewDocumentCommand \mrPlayLink { m m } { \mrPlay [ text = {#1} ] {#2} }
+\NewDocumentCommand \mrPlayUrl { o m } { \IfValueTF {#1} { \mrPlay [ store = #1 ] {#2} } { \mrPlay [ url ] {#2} } }
+% #1 keys, #2 what the request has of the code (JSON)
+\cs_new_protected:Npn \__mr_play:nn #1#2
+  {
+    \group_begin:
+    \keys_set:nn { magic-r / play } {#1}
+    \int_gincr:N \g__mr_play_int
+    \tl_set:Ne \l_tmpb_tl { pu- \int_use:N \g__mr_play_int }
+    \__mr_request:nnnn { playground } { \l_tmpb_tl } { } { , ~ #2 }
+    \tl_set:Ne \l_tmpa_tl { \cs_if_exist:cT { mr@pg@ \l_tmpb_tl } { \mrPlaygroundUrl \mr@hashchar \use:c { mr@pg@ \l_tmpb_tl } } }
+    \tl_if_empty:NTF \l__mr_playstore_tl
+      {
+        \bool_lazy_any:nTF { { \tl_if_empty_p:N \l_tmpa_tl } { ! \cs_if_exist_p:N \href } }
+          { \bool_if:NTF \l__mr_playurl_bool { \mr@r@pending } { \tl_if_empty:NTF \l__mr_playtext_tl { \mrPlayButton } { \l__mr_playtext_tl } } }
+          {
+            \bool_if:NTF \l__mr_playurl_bool
+              { \use:e { \exp_not:N \url { \exp_not:V \l_tmpa_tl } } }
+              { \use:e { \exp_not:N \href { \exp_not:V \l_tmpa_tl } } { \tl_if_empty:NTF \l__mr_playtext_tl { \mrPlayButton } { \l__mr_playtext_tl } } }
+          }
+      }
+      { \use:e { \cs_gset:Npn \exp_not:V \l__mr_playstore_tl { \exp_not:V \l_tmpa_tl } } }
+    \group_end:
+  }
+\cs_generate_variant:Nn \__mr_play:nn { ne }
+\ExplSyntaxOff
 % a rule of the linter links to its page in flowR's wiki (#2 its name there)
 \DeclareRobustCommand*\mrLintRule[2]{\ifdefined\href\colorlet{mr@plain}{.}%
   \href{https://github.com/flowr-analysis/flowr/wiki/\%5BLinting-Rule\%5D-#2}{\color{mr@plain}#1}\else#1\fi}

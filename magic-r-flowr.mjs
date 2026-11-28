@@ -2330,9 +2330,10 @@ export function playgroundTexts(code) {
 
 /** the link of a listing into the playground, with its marks, the packages it attaches, and the files it runs after */
 function listingPlayground(r, blocks) {
-	// the code with its indentation, which magic-r writes to a file of its own, else as flowR gets it
-	const b = blockOf(blocks, r.block);
-	const lines = sideLines(r) ?? b?.lines;
+	// the code with its indentation, which magic-r writes to a file of its own, else as flowR gets it;
+	// without a listing (\mrPlay and friends) the first of its files, or just its prefix
+	const b = blockOf(blocks, r.block), project = projectFiles(r.paths);
+	const lines = sideLines(r) ?? b?.lines ?? project[0]?.lines ?? (r.block === undefined && r.prefix ? [] : undefined);
 	const marks = [].concat(r.marks ?? []).map(c => criterion(c, lines ?? [])).filter(c => /^\d+(:\d+|@.+)?$/.test(c));
 	if(!lines) {
 		return [];
@@ -2355,6 +2356,7 @@ function listingPlayground(r, blocks) {
 	};
 	const sources = x => (x?.sources ?? []).forEach(f => add(String(f.name), f.lines));
 	sources(b);
+	project.slice(1).forEach(f => add(f.name, f.lines));
 	for(const n of [].concat(r.include ?? []).map(String)) {
 		const inc = blockOf(blocks, n);
 		if(inc) {
@@ -2367,7 +2369,7 @@ function listingPlayground(r, blocks) {
 	// the cursor on the first criterion: the page opens on its slice
 	const at = shifted.map(c => place(c, [...pre, ...lines])).find(Boolean);
 	return [`\\mrFlowrPlayground{${r.name}}{${playgroundHash([...pre, ...lines], shifted, at?.join(':'), files,
-		/^[\w.-]+$/.test(String(r.main ?? '')) ? String(r.main) : undefined)}}`];
+		[r.main, project[0]?.name].map(n => String(n ?? '')).find(n => /^[\w.-]+$/.test(n)))}}`];
 }
 
 const REQUESTS = {
@@ -2563,12 +2565,31 @@ export function notebookTex(r, content) {
 		...parts.map(p => p.lines ? cell(p).join('\n') : notebookProse(p.text)), '\\mrNotebookFileEnd'].filter(Boolean).join('\n') + '\n';
 }
 
+/** a file the document names, from its directory, which an output directory (where the script runs) lies below */
+const docFile = p => [0, 1, 2, 3].map(up => path.resolve(process.cwd(), ...Array(up).fill('..'), String(p))).find(f => fs.existsSync(f));
+
+/**
+ * The files of a project for the playground ({ name, lines }), the main one first: the files named, or
+ * all files of a directory named, main.R (else its first R file) first.
+ */
+export function projectFiles(paths = []) {
+	const read = (f, name) => ({ name, lines: fs.readFileSync(f, 'utf8').replace(/\n$/, '').split('\n') });
+	return [].concat(paths).map(docFile).filter(Boolean).flatMap(f => {
+		if(!fs.statSync(f).isDirectory()) {
+			return [read(f, path.basename(f))];
+		}
+		const names = fs.readdirSync(f, { recursive: true }).map(String).filter(n => !n.split(path.sep).some(x => x.startsWith('.'))
+			&& fs.statSync(path.join(f, n)).isFile()).sort();
+		const main = names.includes('main.R') ? 'main.R' : names.find(n => /\.R$/i.test(n));
+		return [main, ...names.filter(n => n !== main)].filter(Boolean).map(n => read(path.join(f, n), n.split(path.sep).join('/')));
+	});
+}
+
 /** the TeX of the notebook files of the document, \jobname.mr-nb-<name>.tex beside its code */
 export function writeNotebookFiles(input, requests) {
 	const job = input.replace(/\.mr\.R$/, '');
 	for(const r of requests.filter(r => r.kind === 'notebook-file' && /^[\w.-]+$/.test(String(r.name)) && /^\w+$/.test(String(r.env)))) {
-		/* TeX names the file as it found it, from the directory of the document, which an output directory (where the script runs) lies below */
-		const found = [0, 1, 2, 3].map(up => path.resolve(process.cwd(), ...Array(up).fill('..'), String(r.path))).find(f => fs.existsSync(f));
+		const found = docFile(r.path);
 		const content = found === undefined ? undefined : fs.readFileSync(found, 'utf8');
 		writeAtomic(`${job}.mr-nb-${r.name}.tex`, content === undefined ? `\\mrNotebookFileMissing{${texText(r.path)}}\n` : notebookTex(r, content));
 	}

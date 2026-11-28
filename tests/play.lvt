@@ -1,0 +1,21 @@
+% Links into the playground without a listing: the request each one writes, and the link of the last
+% run as a button, a text link, the address itself, or kept in a macro.
+\input{regression-test}
+\documentclass{article}
+\usepackage[database=testlinks]{magic-r}
+\usepackage{hyperref}
+\usepackage{mrtest}
+\mrFlowrRun{never}
+\begin{document}
+\WarmUp
+\renewcommand\href[2]{\typeout{HREF: #1 / #2}}
+\renewcommand\url[1]{\typeout{URL: #1}}
+\renewcommand\mrPlayButton{BUTTON}
+\START
+\mrPlay{x <- 1; print(x)}
+\mrPlayLink{the code}{x <- "a"}
+\mrPlayFile{nb.Rmd}
+\mrPlayUrl[\myurl]{x <- 1}\typeout{STORED: \myurl}
+\mrPlayUrl{y <- 2}
+\setbox0\hbox{\mrPlayProject[text=all]{main.R, util.R}}\showbox0
+\END
