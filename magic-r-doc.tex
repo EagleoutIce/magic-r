@@ -863,7 +863,7 @@ How it looks can be redefined:
 \item the colors \TT{mrcellstale}, \TT{mrcelledited}, \TT{mrcelloutoforder}, \TT{mrcellrepeated}, \TT{mrcellmissing},
   \TT{mrcellnottop}, \TT{mrcelltop}, \TT{mrcellunknown}, and \TT{mrcellruns} with \TT{\textbackslash colorlet},
 \item the badge of a state \cmd{mrCellBadge}\TT{\{color\}\{text\}}, a run \cmd{mrCellRun}\TT{\{number\}\{color\}} (starred
-  for the last one), the header \cmd{mrNotebookStatus}\TT{\{cells\}\{order\}} and \cmd{mrNotebookFileTitle}\TT{\{title\}\{file\}},
+  for the last one), the header \cmd{mrNotebookStatus}\TT{\{cells\}} and \cmd{mrNotebookFileTitle}\TT{\{title\}\{file\}},
   and \cmd{mrNotebookUnknown},
 \item the \TT{tcolorbox} styles \TT{mr cell}, \TT{mr cell compact}, and \TT{mr notebook}.
 \end{description}
@@ -906,7 +906,7 @@ The same answers as text:
 
 \subsubsection*{Compact, with the order tree at the right}
 \TT{show} reads what only \TT{make} below it provides, so the notebook does not run top to bottom.
-The header says so with a cross and the cell, where a notebook that runs top to bottom has a check mark.
+The header shows a cross (a check mark where a notebook runs top to bottom), the cell its frame and badge.
 \begin{latex}
 \begin{mrnotebook}[title=Order,session={make,show},
     compact,numbers=none,graph=none,tree=right]{order}

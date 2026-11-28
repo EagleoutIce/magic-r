@@ -62,7 +62,7 @@ x <- 1
 \RenewDocumentCommand \mrCellRun { s m m } { \typeout{RUN:\IfBooleanT{#1}{ last} #2 / #3} }
 \TEST{runs}{\def\mr@nbname{run}\def\mr@cellname{C3}\mr@cellsetcorner}
 \TEST{no runs, no corner}{\def\mr@nbname{run}\def\mr@cellname{C4}\mr@cellsetcorner\typeout{CORNER: \the\wd\mr@cellbox}}
-\RenewDocumentCommand \mrNotebookStatus { m m } { \typeout{STATUS: #1 / #2} }
+\RenewDocumentCommand \mrNotebookStatus { m } { \typeout{STATUS: #1} }
 \TEST{status}{\csname __mr_nb_status:n\endcsname{run}\csname __mr_nb_status:n\endcsname{other}}
 \makeatother
 \END

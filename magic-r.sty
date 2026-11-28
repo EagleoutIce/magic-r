@@ -1744,7 +1744,7 @@
 \NewDocumentCommand \mrNotebookTop { m m m }
   {
     \cs_gset:cpn { mr@nbtop@ #1 } { \mrNotebookVerdict {#2} {#3} }
-    \cs_gset:cpn { mr@nbstatus@ #1 } { \mrNotebookStatus {#2} {#3} }
+    \cs_gset:cpn { mr@nbstatus@ #1 } { \mrNotebookStatus {#2} }
   }
 \NewDocumentCommand \mrCellState { m m } { \cs_if_exist_use:cF { mr@nb@ #1 @ #2 } { \mr@nb@unknown { } } }
 \NewDocumentCommand \mrNotebookSummary { m } { \cs_if_exist_use:cF { mr@nbtop@ #1 } { \mr@nb@unknown { \mrNotebookUnknown } } }
@@ -1780,14 +1780,14 @@
       { }
   }
 % how the header of a notebook box shows whether it runs top to bottom: #1 the cells that do not (empty: it
-% does), #2 an order that runs; a check mark, else a cross and the cells
-\NewDocumentCommand \mrNotebookStatus { m m }
+% does); a check mark, else a cross (the cells show which)
+\NewDocumentCommand \mrNotebookStatus { m }
   {
     \tl_if_blank:nTF {#1}
       { \mr@nbmark { mrcelltop } { (0,.55ex)--(.4ex,.1ex)--(1.1ex,1.2ex) } }
       {
         \mr@nbmark { mrcellnottop } { (0,.1ex)--(1ex,1.1ex)~(0,1.1ex)--(1ex,.1ex) } \,
-        { \mdseries \scriptsize \textcolor { mrcellnottop } { not~top~to~bottom:~ \__mr_nb_names:n {#1} } }
+        { \mdseries \scriptsize \textcolor { mrcellnottop } { not~top~to~bottom } }
       }
   }
 % the cells 'a,b' by their names (\mrCellName)
