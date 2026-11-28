@@ -1249,11 +1249,12 @@ export function layout(nodes, edges, { up = false, gap = 0.22, vgap = 0.2, char 
 	const rows = Array.from({ length: depth + 1 }, () => []);
 	[...byPos, ...points].forEach(n => rows[layer.get(n.id)].push(n));
 	// stadiums and hexagons need room for their round and pointed ends
-	const width = n => n.point ? 0.1 : ({ use: 0.1, value: 0.2, fcall: 0.08, entry: 0.2, exit: 0.2, branch: 0.25, cgmain: 0.2, cgbuiltin: 0.1 }[n.kind] ?? 0)
+	// the start of the orders of a notebook is a dot
+	const width = n => n.point ? 0.1 : n.kind === 'nbstart' ? 0.18 : ({ use: 0.1, value: 0.2, fcall: 0.08, entry: 0.2, exit: 0.2, branch: 0.25, cgmain: 0.2, cgbuiltin: 0.1 }[n.kind] ?? 0)
 		+ Math.max(0.45, Math.max(...n.label.map(l => l.length)) * char + 0.26
 		+ (n.note === undefined ? 0 : String(n.note).length * 0.09 + 0.08) + (n.line === undefined ? 0 : String(n.line).length * 0.09 + 0.22),
 		(n.builtin ?? '').length * 0.09 + 0.3);
-	const height = n => n.point ? 0 : n.label.length * 0.34 + 0.2 + (n.builtin ? 0.24 : 0);
+	const height = n => n.point ? 0 : n.kind === 'nbstart' ? 0.18 : n.label.length * 0.34 + 0.2 + (n.builtin ? 0.24 : 0);
 	// the order: sweeps down and up, each sorts a layer by the mean place of its neighbors in the other ones
 	const rank = new Map();
 	const rerank = () => rows.forEach(row => row.forEach((n, i) => rank.set(n.id, i / Math.max(1, row.length - 1))));
@@ -1416,7 +1417,7 @@ function withLines(nodes, opts) {
 	return nodes;
 }
 export function graphText(name, nodes, edges) {
-	const ns = nodes.map(n => `\\mrGraphNode${n.w ? `[${num(n.w)}]` : ''}{${n.id}}{${num(n.x)}}{${num(n.y)}}{${n.kind}}{${n.label.map(l => texText(l)).join('\\\\')}${
+	const ns = nodes.map(n => `\\mrGraphNode${n.w ? `[${num(n.w)}]` : ''}{${n.id}}{${num(n.x)}}{${num(n.y)}}{${n.kind}}{${n.cell === undefined ? n.label.map(l => texText(l)).join('\\\\') : `\\mrCellName{${texText(n.cell)}}`}${
 		n.note === undefined ? '' : `\\mrGraphId{${texText(n.note)}}`}${n.line === undefined ? '' : `\\mrGraphLine{${n.line}}`}${n.builtin ? `\\mrGraphBuiltin{${texText(n.builtin)}}` : ''}}`);
 	const at = new Map(nodes.map(n => [n.id, n]));
 	// the rows of the layers: their middle and height
@@ -1663,14 +1664,14 @@ export function cellOrderTree(name, answer, opts = {}) {
 		return undefined;
 	}
 	const names = (opts.files ?? []).map(f => f.name), count = res.cells?.length ?? names.length;
-	const nodes = [{ id: 'run', kind: 'nbstart', label: ['run'], pos: -1 }], edges = [], known = new Set(['run']);
+	const nodes = [{ id: 'run', kind: 'nbstart', label: [''], pos: -1 }], edges = [], known = new Set(['run']);
 	for(const order of res.orders) {
 		let parent = 'run';
 		order.forEach((cell, depth) => {
 			const id = `o${order.slice(0, depth + 1).join('-')}`;
 			if(!known.has(id)) {
 				known.add(id);
-				nodes.push({ id, kind: depth === count - 1 ? 'nbdone' : 'nbcell', label: [names[cell] ?? String(cell + 1)], pos: nodes.length });
+				nodes.push({ id, kind: depth === count - 1 ? 'nbdone' : 'nbcell', label: [names[cell] ?? String(cell + 1)], cell: names[cell], pos: nodes.length });
 				edges.push({ from: parent, to: id, kind: 'then' });
 			}
 			parent = id;
@@ -2553,9 +2554,10 @@ export function notebookTex(r, content) {
 		first.text = first.text.replace(/^#\s.*$/m, '');
 	}
 	const ran = parts.filter(p => p.count !== undefined).sort((a, b) => a.count - b.count);
-	const cell = p => [`\\mrNameCell{${id(p)}}{${texProse(p.name)}}`, ...p.line ? [`\\mrCellLine{${p.line}}`] : [],
+	const cell = p => [...p.line ? [`\\mrCellLine{${p.line}}`] : [],
 		`\\begin{mrcell}{${id(p)}}`, `\\begin{${r.env}}`, ...p.lines, `\\end{${r.env}}`, '\\end{mrcell}'];
-	return [`\\mrNotebookFileHead{${title === undefined ? '' : texProse(title)}}{${ran.map(id).join(',')}}`,
+	return [...parts.filter(p => p.lines).map(p => `\\mrNameCell{${id(p)}}{${texProse(p.name)}}`),
+		`\\mrNotebookFileHead{${title === undefined ? '' : texProse(title)}}{${ran.map(id).join(',')}}`,
 		...parts.map(p => p.lines ? cell(p).join('\n') : notebookProse(p.text)), '\\mrNotebookFileEnd'].filter(Boolean).join('\n') + '\n';
 }
 

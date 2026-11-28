@@ -871,7 +871,7 @@
   mr cgbuiltin/.style={rounded rectangle,draw=gray!45,fill=gray!5,text=gray!75!black},
   % the orders of a notebook: from the start through its cells, an order that runs all of them ends
   % in a cell drawn bold, one that cannot in a leaf saying what is left
-  mr nbstart/.style={mr cgmain}, mr nbcell/.style={mr vdef},
+  mr nbstart/.style={circle,draw=none,fill=mrg-def!75,inner sep=0pt,minimum size=5pt}, mr nbcell/.style={mr vdef},
   mr nbdone/.style={mr vdef,line width=1pt,draw=mrg-value!70},
   mr nbstuck/.style={rounded rectangle,densely dashed,draw=gray!50,text=gray!70!black},
   mr block/.style={sharp corners,fill=gray!4,font=\ttfamily\scriptsize},
@@ -936,7 +936,7 @@
                   \str_if_eq:nnTF {##1} { branch }
                     { \coordinate(n)at(0,0);\draw[mr~node,draw=gray!60](-.85em,0)--(-.55em,.5em)--(.55em,.5em)--(.85em,0)
                         --(.55em,-.5em)--(-.55em,-.5em)--cycle; }
-                    { \node[mr~node,mr~##1,minimum~height=1em,minimum~width=1.7em,inner~sep=0pt](n){}; }
+                    { \node[mr~node,minimum~height=1em,minimum~width=1.7em,inner~sep=0pt,mr~##1](n){}; }
                   \mr@gbars{##1}{n}}~
                   \textcolor{gray!80!black}{\use:c { mr@glname@ ##1 }} } }
           }
@@ -968,7 +968,7 @@
   \node[mr group label,anchor=south west] at (mr-g.north west) {\mrCellName{#1}};\end{pgfonlayer}}
 % [#1] the width the layout gives the vertex (cm), so that edges end on it
 \newcommand\mrGraphNode[6][0]{\global\expandafter\let\csname mr@gl@#5\endcsname\@empty
-  \node[mr node,mr #5,minimum width=#1cm] (mr-#2) at (#3cm,#4cm) {#6};\mr@gbars{#5}{mr-#2}}
+  \node[mr node,minimum width=#1cm,mr #5] (mr-#2) at (#3cm,#4cm) {#6};\mr@gbars{#5}{mr-#2}}
 % a call has bars at its sides, as in flowR's mermaid graphs
 \def\mr@gbars#1#2{\ifcsname mr@gbars@#1\endcsname\draw[mr fcall bars]([xshift=1.8pt]#2.north west)--([xshift=1.8pt]#2.south west)
   ([xshift=-1.8pt]#2.north east)--([xshift=-1.8pt]#2.south east);\fi}

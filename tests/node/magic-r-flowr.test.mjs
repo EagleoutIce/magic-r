@@ -972,6 +972,9 @@ test('the orders of a notebook as a tree, and its cell graph as a dataflow graph
 	for(const kind of ['nbstart', 'nbcell', 'nbdone', 'nbstuck']) {
 		assert.match(tree, new RegExp(`\\{${kind}\\}`), kind);
 	}
+	// the start is a dot, the cells go by their names
+	assert.match(tree, /\{run\}\{[\d.-]+\}\{[\d.-]+\}\{nbstart\}\{\}/);
+	assert.match(tree, /\{nbcell\}\{\\mrCellName\{A\}\}/);
 	assert.equal(m.cellOrderTree('t', {}), undefined);
 	const graph = { vertexInformation: [[0, { tag: 'vdef' }], [1, { tag: 'use' }]], edgeInformation: [[1, [[0, { types: 1 }]]]] };
 	const cells = m.cellGraph('g', { 'cell-order': { results: [{ graph }] }, 'location-map': { map: { ids: { 0: [0, [1, 1, 1, 1]], 1: [0, [2, 1, 2, 1]] } } } }, ['x <- 1', 'x'], { files });
@@ -1397,12 +1400,12 @@ test('a notebook file: its R chunks or code cells, and the text between them', (
 	assert.deepEqual(m.readNotebook(rmd, 'a.Rmd'), [{ text: '# Data\n\nLoad `x`.\n' }, { name: 'load', lines: ['x <- 1'], line: 9 },
 		{ text: '\n```{python}\nprint(1)\n```\n' }, { name: 'show-me', lines: ['print(x)'], line: 18 }]);
 	// the title is that of the front matter, the heading stays; the lines of a cell are those of the file
-	assert.match(m.notebookTex({ name: 'nb', path: 'a.Rmd', env: 'mr' }, rmd), /^\\mrNotebookFileHead\{x\}\{\}\n\\mrNotebookHeading\{Data\}\n[^]*\\mrCellLine\{9\}\n\\begin\{mrcell\}\{nb-load\}[^]*\\mrNotebookFileEnd\n$/);
+	assert.match(m.notebookTex({ name: 'nb', path: 'a.Rmd', env: 'mr' }, rmd), /^\\mrNameCell\{nb-load\}\{load\}\n\\mrNameCell\{nb-show-me\}\{show-me\}\n\\mrNotebookFileHead\{x\}\{\}\n\\mrNotebookHeading\{Data\}\n[^]*\\mrCellLine\{9\}\n\\begin\{mrcell\}\{nb-load\}[^]*\\mrNotebookFileEnd\n$/);
 	const ipynb = JSON.stringify({ cells: [{ cell_type: 'markdown', source: ['# Title'] }, { cell_type: 'code', execution_count: 3, source: ['x <- 1\n', 'y <- 2'] },
 		{ cell_type: 'code', execution_count: 1, source: 'x' }, { cell_type: 'code', execution_count: null, source: 'z' }] });
 	assert.deepEqual(m.readNotebook(ipynb, 'b.ipynb'), [{ text: '# Title' }, { name: 'cell1', lines: ['x <- 1', 'y <- 2'], count: 3 },
 		{ name: 'cell2', lines: ['x'], count: 1 }, { name: 'cell3', lines: ['z'] }]);
 	const tex = m.notebookTex({ name: 'nb', path: 'b.ipynb', env: 'mr' }, ipynb);
-	assert.match(tex, /^\\mrNotebookFileHead\{Title\}\{nb-cell2,nb-cell1\}\n\\mrNameCell\{nb-cell1\}\{cell1\}\n\\begin\{mrcell\}\{nb-cell1\}\n\\begin\{mr\}\nx <- 1\ny <- 2\n\\end\{mr\}\n\\end\{mrcell\}\n/);
+	assert.match(tex, /\\mrNameCell\{nb-cell1\}\{cell1\}\n[^]*\\mrNotebookFileHead\{Title\}\{nb-cell2,nb-cell1\}\n\\begin\{mrcell\}\{nb-cell1\}\n\\begin\{mr\}\nx <- 1\ny <- 2\n\\end\{mr\}\n\\end\{mrcell\}\n/);
 	assert.match(m.notebookTex({ name: 'nb', path: 'a.Rmd', env: 'mr' }, '100% of `a_b`\n'), /^\\mrNotebookFileHead\{\}\{\}\n100\{\\char37\} of \\texttt\{a\{\\char95\}b\}\n/);
 });
