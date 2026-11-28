@@ -1776,12 +1776,12 @@
 \cs_gset:cpn { mr@cellcolor@missing } { mrcellmissing }
 \cs_gset:cpn { mr@cellcolor@not~top~to~bottom } { mrcellnottop }
 \NewExpandableDocumentCommand \mrCellStateColor { m m } { \cs_if_exist_use:cF { mr@cellcolor@ #1 } {#2} }
-% how the states show, to redefine: #1 state, #2 what it reads of cells below, #3 why
+% how the states show, to redefine: #1 state, #2 what it reads of cells below (its frame and the header show
+% that), #3 why
 \NewDocumentCommand \mrCellBadge { m m }
   { \textcolor{#1}{\sffamily\scriptsize\bfseries \, #2 \,} }
 \NewDocumentCommand \mrCellBadges { m m m }
   {
-    \tl_if_blank:nF {#2} { \mrCellBadge { \mrCellStateColor { not~top~to~bottom } { } } { not~top~to~bottom } \, }
     \str_case:nnF {#1}
       {
         { stale } { \mrCellBadge { \mrCellStateColor {#1} { } } {#1} }

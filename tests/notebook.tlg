@@ -12,7 +12,6 @@ BADGE: mrcellstale / stale
 ============================================================
 TEST 3: out of order and not top to bottom
 ============================================================
-BADGE: mrcellnottop / not top to bottom
 BADGE: mrcelloutoforder / out of order
 ============================================================
 ============================================================
@@ -279,7 +278,6 @@ NUMBER: 14
 ============================================================
 TEST 10: runs
 ============================================================
-BADGE: mrcellnottop / not top to bottom
 BADGE: mrcelloutoforder / out of order
 RUN: 3 / mrcellruns
 RUN: last 5 / mrcellnottop
