@@ -1479,25 +1479,25 @@
 \tl_new:N \l__mr_nbstyle_tl
 \tl_new:N \l__mr_nbtitle_tl
 \tl_new:N \l__mr_nbgraph_tl
-\clist_new:N \l__mr_nbdraw_clist
+\tl_new:N \l__mr_nbtree_tl
 \bool_new:N \l__mr_nbcompact_bool
 \keys_define:nn { magic-r / notebook }
   {
     session .tl_set:N = \l__mr_nbsession_tl ,
     flowr   .tl_set:N = \l__mr_instance_tl ,
     title   .tl_set:N = \l__mr_nbtitle_tl ,
-    draw    .clist_set:N = \l__mr_nbdraw_clist ,
     compact .bool_set:N = \l__mr_nbcompact_bool ,
     compact .default:n = true ,
     numbers .choices:nn = { none , cell , continue , file } { \tl_set_eq:NN \l__mr_nbnumbers_tl \l_keys_choice_tl } ,
     play    .choices:nn = { notebook , cells , none } { \tl_set_eq:NN \l__mr_nbplay_tl \l_keys_choice_tl } ,
     style   .choices:nn = { rmd , qmd , ipynb } { \tl_set_eq:NN \l__mr_nbstyle_tl \l_keys_choice_tl } ,
     graph   .choices:nn = { none , right , top , bottom } { \tl_set_eq:NN \l__mr_nbgraph_tl \l_keys_choice_tl } ,
+    tree    .choices:nn = { none , right , top , bottom } { \tl_set_eq:NN \l__mr_nbtree_tl \l_keys_choice_tl } ,
   }
 \NewDocumentCommand \mrNotebookSetup { m } { \keys_set:nn { magic-r / notebook } {#1} }
-\mrNotebookSetup { numbers = cell , play = none , style = rmd , graph = none , draw = { graph , tree } }
+\mrNotebookSetup { numbers = cell , play = none , style = rmd , graph = none , tree = none }
 \legacy_if:nT { mr@playground } { \mrNotebookSetup { play = notebook } }
-\legacy_if:nT { mr@graphs } { \mrNotebookSetup { graph = bottom } }
+\legacy_if:nT { mr@graphs } { \mrNotebookSetup { graph = bottom , tree = bottom } }
 \exp_args:NV \mrNotebookSetup \mr@notebook
 % the notebook the cells that follow belong to, its keys, how many cells it has, and their next line
 \tl_new:N \g__mr_nb_tl
@@ -1578,8 +1578,8 @@
   }
   { \end { tcolorbox } \__mr_cell_end:n { \mr@nbname } }
 % \begin{mrnotebook}[keys]{name} cells \end{mrnotebook}: a notebook in a box with a title, whether it runs
-% top to bottom, its cells the mrcell in it, and (key graph) its cell graph and order tree (key draw) right of
-% it or on top
+% top to bottom, its cells the mrcell in it, and its cell graph (key graph) and order tree (key tree) right of
+% it, on top, or below
 \box_new:N \l__mr_nbgraphs_box
 \NewDocumentEnvironment { mrnotebook } { O { } m }
   {
@@ -1590,15 +1590,20 @@
     \bool_set_true:N \l__mr_nbbox_bool
     \tl_put_right:Nn \l__mr_nbtitle_tl { \hfill \__mr_nb_status:n {#2} }
     \str_if_eq:VnT \l__mr_nbplay_tl { notebook } { \tl_put_right:Nn \l__mr_nbtitle_tl { \enspace \mrNotebookPlay {#2} } }
-    \str_if_eq:VnF \l__mr_nbgraph_tl { none } { \__mr_nb_graphs: }
+    \tl_clear:N \l_tmpa_tl
+    \clist_map_inline:nn { top , bottom , right }
+      {
+        \__mr_nb_graphs:n {##1}
+        \box_if_empty:cF { l__mr_nb ##1 _box } { \tl_put_right:Nn \l_tmpa_tl { , mr~notebook~##1 } }
+      }
     \use:e
       {
-        \exp_not:N \begin { tcolorbox } [ mr~notebook~ \l__mr_nbgraph_tl , title = \exp_not:V \l__mr_nbtitle_tl
-          \str_if_eq:VnT \l__mr_nbgraph_tl { right } { , righthand~width = \dim_use:N \box_wd:N \l__mr_nbgraphs_box } ]
+        \exp_not:N \begin { tcolorbox } [ mr~notebook \l_tmpa_tl , title = \exp_not:V \l__mr_nbtitle_tl
+          \box_if_empty:NF \l__mr_nbright_box { , righthand~width = \dim_use:N \box_wd:N \l__mr_nbright_box } ]
       }
   }
   {
-    \str_if_eq:VnT \l__mr_nbgraph_tl { right } { \tcblower \mr@nbgraphs }
+    \box_if_empty:NF \l__mr_nbright_box { \tcblower \mr@nbgraphs { right } }
     \end { tcolorbox }
     \__mr_nb_request:ne {#2} { \clist_use:cn { g__mr_nbcells_ #2 _clist } { , } }
     \__mr_aux:e { \token_to_str:N \mr@nbcells {#2} { \clist_use:cn { g__mr_nbcells_ #2 _clist } { , } } }
@@ -1607,18 +1612,21 @@
   {
     \cs_if_exist_use:cF { mr@nbstatus@ #1 } { { \mdseries \scriptsize \mrNotebookSummary {#1} } }
   }
-% the graphs of the notebook (\mr@nbname), by its cells of the last run, next to each other where they fit
-% (for graph=top the width of the box, for graph=right \mrnotebookgraphwidth of it), else stacked, and no
-% wider than that
+% the graphs of the notebook (\mr@nbname) placed at #1 (keys graph and tree), by its cells of the last run, next
+% to each other where they fit (the width of the box, for right \mrnotebookgraphwidth of it), else stacked, and
+% no wider than that
 \cs_new_protected:Npn \mr@nbcells #1#2 { \cs_gset:cpn { mr@nbcells@ #1 } {#2} }
-\cs_new_protected:Npn \mr@nbgraphs { \par { \centering \noindent \box_use:N \l__mr_nbgraphs_box \par } }
+\box_new:N \l__mr_nbtop_box
+\box_new:N \l__mr_nbbottom_box
+\box_new:N \l__mr_nbright_box
+\cs_new_protected:Npn \mr@nbgraphs #1 { \par { \centering \noindent \box_use:c { l__mr_nb #1 _box } \par } }
 \def \mrnotebookgraphwidth { .45 }
-\cs_new_protected:Npn \__mr_nb_graphs:
+\cs_new_protected:Npn \__mr_nb_graphs:n #1
   {
     \dim_set:Nn \l_tmpa_dim
-      { \str_if_eq:VnTF \l__mr_nbgraph_tl { right } { \mrnotebookgraphwidth \linewidth } { \linewidth - 12pt } }
-    \hbox_set:Nn \l_tmpa_box { \__mr_nb_graph:nn { graph } { \mrCellGraph } }
-    \hbox_set:Nn \l_tmpb_box { \__mr_nb_graph:nn { tree } { \mrCellOrderTree } }
+      { \str_if_eq:nnTF {#1} { right } { \mrnotebookgraphwidth \linewidth } { \linewidth - 12pt } }
+    \hbox_set:Nn \l_tmpa_box { \__mr_nb_graph:Nnn \l__mr_nbgraph_tl {#1} { \mrCellGraph } }
+    \hbox_set:Nn \l_tmpb_box { \__mr_nb_graph:Nnn \l__mr_nbtree_tl {#1} { \mrCellOrderTree } }
     \bool_lazy_or:nnTF
       { \dim_compare_p:nNn { \box_wd:N \l_tmpa_box } = { 0pt } } { \dim_compare_p:nNn { \box_wd:N \l_tmpb_box } = { 0pt } }
       { \hbox_set:Nn \l__mr_nbgraphs_box { \box_use:N \l_tmpa_box \box_use:N \l_tmpb_box } }
@@ -1641,11 +1649,13 @@
       }
     \dim_compare:nNnT { \box_wd:N \l__mr_nbgraphs_box } > { \l_tmpa_dim }
       { \hbox_set:Nn \l__mr_nbgraphs_box { \resizebox { \l_tmpa_dim } { ! } { \box_use:N \l__mr_nbgraphs_box } } }
+    \dim_compare:nNnTF { \box_wd:N \l__mr_nbgraphs_box } = { 0pt }
+      { \box_clear:c { l__mr_nb #1 _box } } { \box_set_eq:cN { l__mr_nb #1 _box } \l__mr_nbgraphs_box }
   }
-\cs_new_protected:Npn \__mr_nb_graph:nn #1#2
+\cs_new_protected:Npn \__mr_nb_graph:Nnn #1#2#3
   {
-    \clist_if_in:NnT \l__mr_nbdraw_clist {#1}
-      { \cs_if_exist:cTF { mr@nbcells@ \mr@nbname } { \exp_args:Nv #2 { mr@nbcells@ \mr@nbname } } { \mr@r@pending } }
+    \str_if_eq:VnT #1 {#2}
+      { \cs_if_exist:cTF { mr@nbcells@ \mr@nbname } { \exp_args:Nv #3 { mr@nbcells@ \mr@nbname } } { \mr@r@pending } }
   }
 % \mrNotebookFile[keys]{name}{file}: a notebook from a file (.Rmd, .qmd, .ipynb) as mrnotebook, its code
 % cells as mrcell, the text between them as text; the script writes it as \jobname.mr-nb-<name>.tex, which
@@ -3187,9 +3197,8 @@
   mr notebook/.style={enhanced,colback=white,colframe=black!30,coltitle=black,colbacktitle=black!5,
     fonttitle=\sffamily\bfseries\small,boxrule=.5pt,arc=2pt,left=2pt,right=4pt,top=5pt,bottom=4pt,
     lefthand ratio=.62,sidebyside gap=8pt,segmentation style={draw=none}},
-  mr notebook none/.style={mr notebook},
-  mr notebook right/.style={mr notebook,sidebyside,sidebyside align=top seam},
-  mr notebook top/.style={mr notebook,before upper={\mr@nbgraphs\medskip}},
-  mr notebook bottom/.style={mr notebook,after upper={\par\medskip\mr@nbgraphs}}}
+  mr notebook right/.style={sidebyside,sidebyside align=top seam},
+  mr notebook top/.style={before upper={\mr@nbgraphs{top}\medskip}},
+  mr notebook bottom/.style={after upper={\par\medskip\mr@nbgraphs{bottom}}}}
 \fi
 \endinput

@@ -853,8 +853,8 @@ The keys, also for all notebooks with \cmd{mrNotebookSetup}\TT{\{keys\}} or the 
 \item \key[flowr]{session} the order the cells ran in, \key{title} the title of the box.
 \item \key{numbers}\TT{=cell} numbers each cell from 1, \TT{continue} on from cell to cell, \TT{file} by the lines of the file
   (the default of \cmd{mrNotebookFile}), \TT{none} not at all. \key{compact} draws tighter cells.
-\item \key{graph}\TT{=bottom} (with the option \TT{graphs}, else \TT{none}) puts the cell graph and the order tree below
-  the cells, \TT{right} or \TT{top} puts them there, and \key{draw}\TT{=\{graph,tree\}} picks which of the two.
+\item \key{graph}\TT{=bottom} (with the option \TT{graphs}, else \TT{none}) puts the cell graph below the cells,
+  \TT{right} or \TT{top} puts it there, and \key{tree} does the same for the order tree. Two at one place sit side by side.
 \item \key[flowr]{play}\TT{=notebook} gives the box a button into flowR's playground, \TT{cells} gives one to each cell,
   and \TT{none} leaves it out. \key[flowr]{style}\TT{=rmd|qmd|ipynb} is the file it opens.
 \end{description}
@@ -904,14 +904,14 @@ The same answers as text:
 \item \cmd[flowr]{mrNotebookRuns}\TT{\{demo\}} \(\to\) \mrNotebookRuns{demo}
 \end{description}
 
-\subsubsection*{Compact, with the graphs at the right}
+\subsubsection*{Compact, with the order tree at the right}
 \TT{show} reads what only \TT{make} below it provides, so the notebook does not run top to bottom.
 The header says so with a cross and the cell, where a notebook that runs top to bottom has a check mark.
 \begin{latex}
 \begin{mrnotebook}[title=Order,session={make,show},
-    compact,numbers=none,graph=right]{order}
+    compact,numbers=none,graph=none,tree=right]{order}
 \end{latex}
-\begin{mrnotebook}[title=Order,session={make,show},compact,numbers=none,graph=right]{order}
+\begin{mrnotebook}[title=Order,session={make,show},compact,numbers=none,graph=none,tree=right]{order}
 \begin{mrcell}{show}
 \begin{mr}
 print(total)
@@ -929,7 +929,7 @@ The playground opens the same cells as R~Markdown, Quarto, or Jupyter (\key[flow
 \mrNotebook[style=ipynb,play=notebook,session={make,show}]{order-ipynb}{show,make}\mrNotebookPlay{order-ipynb}~\TT{ipynb},
 whose execution counts keep the session.
 
-\subsubsection*{Numbers that continue, with the graphs on top}
+\subsubsection*{Numbers that continue, with the cell graph on top}
 \noindent\begin{minipage}{\linewidth}
 \begin{latex}
 \begin{mrnotebook}[title=Steps,session={a,b,c},
