@@ -1612,7 +1612,7 @@
 \NewDocumentCommand \mrCellLine { m } { \tl_gset:Nn \g__mr_cellline_tl {#1} }
 \bool_new:N \l__mr_nbbox_bool
 \cs_new_protected:Npn \__mr_cell_end:n #1 { \int_gset:cn { g__mr_nbline_ #1 _int } { \value { lstnumber } } }
-% the label of a box (in its phantom), shown as #2 by \ref and \cref (counter #1), with an anchor of hyperref
+% the label of a box (in its phantom), shown as #2 by \ref and \cref (counter #1), with the anchor of hyperref's \refstepcounter
 \newcounter { mrcell }
 \newcounter { mrnotebook }
 \def \theHmrcell { \arabic { mrcell } }
@@ -1621,7 +1621,6 @@
   {
     \cs_set:cpn { the #1 } {#2}
     \refstepcounter {#1}
-    \cs_if_exist:NT \hyper@anchorstart { \Hy@raisedlink { \hyper@anchorstart { \@currentHref } \hyper@anchorend } }
     \label {#3}
   }
 \AtBeginDocument
