@@ -1572,6 +1572,7 @@
 \NewDocumentEnvironment { mrcell } { O { \g__mr_nb_tl } m }
   {
     \exp_args:Ne \__mr_cell_begin:nn {#1} {#2}
+    \mr@cellsetcorner
     \bool_if:NTF \l__mr_nbcompact_bool { \begin { tcolorbox } [ mr~cell~compact ] } { \begin { tcolorbox } [ mr~cell ] }
   }
   { \end { tcolorbox } \__mr_cell_end:n { \mr@nbname } }
@@ -3115,24 +3116,48 @@
 \newwrite\mr@r@out
 
 % \begin{mrcell}[notebook]{cell} ... \end{mrcell}: a cell of a notebook (\mrNotebook, mrnotebook) around its
-% listing, named in the margin with when it ran before the name, what its runs did in its corner, and
-% framed by that; compact (key compact) with its name and state on the top of its frame
+% listing, named in the margin, what its runs did and when it ran in its corner, and framed by that;
+% compact (key compact) with its name on the top of its frame
 \ifmr@notebooks
 \colorlet{mrcellframe}{black!25}
 \def\mr@cellframe#1{\mrCellStateColor{#1}{mrcellframe}}
 \def\mrcellgutter{9mm}
 \def\mrcellnumberwidth{4.5mm}
-\def\mr@cellruns{{\tiny\color{mrcellruns}\mrCellRuns{\mr@nbname}{\mr@cellname}}}
+% a run of a cell, its place in the session: #2 the number, #3 the color, starred the last run in the color of its state
+\NewDocumentCommand\mrCellRun{smm}{\IfBooleanTF{#1}{\mr@cellrun{#2}{#3}{white}{#3}}{\mr@cellrun{#2}{#3}{#3}{white}}}
+\def\mr@cellrun#1#2#3#4{\tikz[baseline=(r.base)]\node(r)[circle,draw=#2,text=#3,fill=#4,line width=.4pt,inner sep=0pt,
+  minimum size=7.5pt,font=\sffamily\tiny]{#1};}
+\ExplSyntaxOn
+\cs_new_protected:Npn \mr@cellrunmarks
+  {
+    \clist_set:Ne \l_tmpa_clist { \mrCellRuns { \mr@nbname } { \mr@cellname } }
+    \clist_map_inline:Nn \l_tmpa_clist
+      {
+        \, \str_if_eq:eeTF {##1} { \clist_item:Nn \l_tmpa_clist { -1 } }
+          { \mrCellRun* {##1} { \mrCellStateColor { \mrCellStateName { \mr@nbname } { \mr@cellname } } { mrcellruns } } }
+          { \mrCellRun {##1} { mrcellruns } }
+      }
+  }
+\ExplSyntaxOff
+% the corner of a cell, its state and runs on its frame (set before the box, as the runs are pictures of their
+% own), nothing where it has neither; the name in its margin shrunk to fit
+\newsavebox\mr@cellbox
+\def\mr@cellsetcorner{\sbox\mr@cellbox{\mrCellState{\mr@nbname}{\mr@cellname}\mr@cellrunmarks}}
+\def\mr@cellcorner{\ifdim\wd\mr@cellbox>\z@
+  \node[anchor=east,inner sep=1pt,fill=white] at ([xshift=-4pt]frame.north east) {\usebox\mr@cellbox};\fi}
+\newsavebox\mr@cellnamebox
+\def\mr@cellmargin{\sbox\mr@cellnamebox{\mrCellName{\mr@cellname}}\ifdim\wd\mr@cellnamebox>\dimexpr\mr@gutter-2mm\relax
+  \resizebox{\dimexpr\mr@gutter-2mm\relax}{!}{\usebox\mr@cellnamebox}\else\usebox\mr@cellnamebox\fi}
 \tcbset{mr cell/.style={enhanced,colback=black!2,colframe=\mr@cellframe{\mrCellStateName{\mr@nbname}{\mr@cellname}},
     boxrule=.5pt,leftrule=1.6pt,arc=1.5pt,left=3pt,right=3pt,top=0pt,bottom=-1pt,
     enlarge left by=\mr@gutter,width=\linewidth-\mr@gutter,before skip=6pt,after skip=4pt,
     overlay={\node[anchor=north east,font=\footnotesize\sffamily,inner sep=0pt]
-      at ([xshift=-1.6mm,yshift=-3pt]frame.north west) {\mr@cellruns\,\mrCellName{\mr@cellname}};},
-    finish={\node[anchor=east,inner sep=0pt,fill=white] at ([xshift=-4pt]frame.north east) {\mrCellState{\mr@nbname}{\mr@cellname}};
+      at ([xshift=-1.6mm,yshift=-3pt]frame.north west) {\mr@cellmargin};},
+    finish={\mr@cellcorner
       \node[anchor=north west,inner sep=0pt] at ([xshift=\mrPlayOffset,yshift=-2pt]frame.north east) {\mr@cellplay};}},
   mr cell compact/.style={mr cell,before skip=5pt,after skip=0pt,top=-1pt,bottom=-2pt,
     overlay={\node[anchor=west,font=\scriptsize\sffamily,inner sep=1pt,fill=white]
-      at ([xshift=4pt]frame.north west) {\mrCellName{\mr@cellname}\enspace\mr@cellruns};}},
+      at ([xshift=4pt]frame.north west) {\mrCellName{\mr@cellname}};}},
   mr notebook/.style={enhanced,colback=white,colframe=black!30,coltitle=black,colbacktitle=black!5,
     fonttitle=\sffamily\bfseries\small,boxrule=.5pt,arc=2pt,left=2pt,right=4pt,top=1pt,bottom=4pt,
     lefthand ratio=.62,sidebyside gap=8pt,segmentation style={draw=none}},
