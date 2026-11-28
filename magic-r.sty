@@ -1559,7 +1559,7 @@
       { \def \mr@cellplay { \mrNotebookPlay {#1} } }
       { \let \mr@cellplay \prg_do_nothing: }
     \dim_set:Nn \mr@gutter
-      { \bool_if:NTF \l__mr_nbcompact_bool { \str_if_eq:VnTF \l__mr_nbnumbers_tl { none } { 0pt } { \mrcellnumberwidth } } { \mrcellgutter } }
+      { \str_if_eq:VnTF \l__mr_nbnumbers_tl { none } { 0pt } { \mrcellnumberwidth } }
   }
 \dim_new:N \mr@gutter
 % the style of the listings (xlistings) sets their numbers, so a cell takes them away after it
@@ -3143,12 +3143,11 @@
 \newwrite\mr@r@out
 
 % \begin{mrcell}[notebook]{cell} ... \end{mrcell}: a cell of a notebook (\mrNotebook, mrnotebook) around its
-% listing, named in the margin, what its runs did and when it ran in its corner, and framed by that;
-% compact (key compact) with its name on the top of its frame
+% listing, named on the top of its frame, what its runs did and when it ran in its corner, and framed by that;
+% compact (key compact) tighter
 \ifmr@notebooks
 \colorlet{mrcellframe}{black!25}
 \def\mr@cellframe#1{\mrCellStateColor{#1}{mrcellframe}}
-\def\mrcellgutter{9mm}
 \def\mrcellnumberwidth{4.5mm}
 % a run of a cell, its place in the session: #2 the number, #3 the color, starred the last run in the color of its state
 \NewDocumentCommand\mrCellRun{smm}{\IfBooleanTF{#1}{\mr@cellrun{#2}{#3}{white}{#3}}{\mr@cellrun{#2}{#3}{#3}{white}}}
@@ -3166,34 +3165,29 @@
       }
   }
 \ExplSyntaxOff
-% the corner of a cell, its state and runs on its frame, and the name of a compact cell (set before the box, as
-% the runs are pictures of their own and the frame leaves a gap for them); the name in its margin shrunk to fit
+% the corner of a cell, its state and runs on its frame, and its name (set before the box, as the runs are
+% pictures of their own and the frame leaves a gap for them)
 \newsavebox\mr@cellbox
 \newsavebox\mr@celltagbox
 \def\mr@cellsetcorner{\sbox\mr@cellbox{\mrCellState{\mr@nbname}{\mr@cellname}\mr@cellrunmarks}%
   \sbox\mr@celltagbox{\scriptsize\sffamily\mrCellName{\mr@cellname}}}
 \def\mr@cellcorner{\ifdim\wd\mr@cellbox>\z@
   \node[anchor=east,inner sep=1pt] at ([xshift=-4pt]frame.north east) {\usebox\mr@cellbox};\fi}
-% the frame without its top line where #1 (rectangles) lies: the gap of the corner and of the name of a compact cell
+% the frame without its top line where #1 (rectangles) lies: the gaps of the corner and of the name
 \def\mr@cutframe#1{\begin{scope}[even odd rule]\clip ([shift={(-2pt,-2pt)}]frame.south west) rectangle
   ([shift={(2pt,2pt)}]frame.north east) #1;\tcb@drawframe@path\end{scope}}
 \def\mr@gapcorner{\ifdim\wd\mr@cellbox>\z@ ([xshift=-\the\dimexpr\wd\mr@cellbox+7pt\relax,yshift=2pt]frame.north east)
   rectangle ([xshift=-3pt,yshift=-3pt]frame.north east)\fi}
 \def\mr@gapname{([xshift=3pt,yshift=2pt]frame.north west)
   rectangle ([xshift=\the\dimexpr\wd\mr@celltagbox+7pt\relax,yshift=-3pt]frame.north west)}
-\newsavebox\mr@cellnamebox
-\def\mr@cellmargin{\sbox\mr@cellnamebox{\mrCellName{\mr@cellname}}\ifdim\wd\mr@cellnamebox>\dimexpr\mr@gutter-2mm\relax
-  \resizebox{\dimexpr\mr@gutter-2mm\relax}{!}{\usebox\mr@cellnamebox}\else\usebox\mr@cellnamebox\fi}
 \tcbset{mr cell/.style={enhanced,colback=black!2,colframe=\mr@cellframe{\mrCellStateName{\mr@nbname}{\mr@cellname}},
     boxrule=.5pt,leftrule=1.6pt,arc=1.5pt,left=3pt,right=3pt,top=0pt,bottom=-1pt,
-    enlarge left by=\mr@gutter,width=\linewidth-\mr@gutter,before skip=6pt,after skip=4pt,frame code={\mr@cutframe\mr@gapcorner},
-    overlay={\node[anchor=north east,font=\footnotesize\sffamily,inner sep=0pt]
-      at ([xshift=-1.6mm,yshift=-3pt]frame.north west) {\mr@cellmargin};},
+    enlarge left by=\mr@gutter,width=\linewidth-\mr@gutter,before skip=8pt,after skip=4pt,
+    frame code={\mr@cutframe{\mr@gapcorner\mr@gapname}},
+    overlay={\node[anchor=west,inner sep=1pt] at ([xshift=4pt]frame.north west) {\usebox\mr@celltagbox};},
     finish={\mr@cellcorner
       \node[anchor=north west,inner sep=0pt] at ([xshift=\mrPlayOffset,yshift=-2pt]frame.north east) {\mr@cellplay};}},
-  mr cell compact/.style={mr cell,before skip=5pt,after skip=0pt,top=-1pt,bottom=-2pt,
-    frame code={\mr@cutframe{\mr@gapcorner\mr@gapname}},
-    overlay={\node[anchor=west,inner sep=1pt] at ([xshift=4pt]frame.north west) {\usebox\mr@celltagbox};}},
+  mr cell compact/.style={mr cell,before skip=5pt,after skip=0pt,top=-1pt,bottom=-2pt},
   mr notebook/.style={enhanced,colback=white,colframe=black!30,coltitle=black,colbacktitle=black!5,
     fonttitle=\sffamily\bfseries\small,boxrule=.5pt,arc=2pt,left=2pt,right=4pt,top=5pt,bottom=4pt,
     lefthand ratio=.62,sidebyside gap=8pt,segmentation style={draw=none}},
