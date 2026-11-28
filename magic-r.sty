@@ -26,6 +26,7 @@
 \DeclareBoolOption{dependencies}% highlight lines that read, write, ...
 \DeclareBoolOption{operators}% link operators and keywords to R's help
 \DeclareBoolOption{notebooks}% the environment mrcell, a cell of a notebook with what its runs did
+\DeclareStringOption{notebook}% the default keys of every notebook, \mrNotebookSetup
 \DeclareStringOption[dim]{slices}% dim: gray out what a slice drops, hide: leave it out
 \DeclareStringOption[none]{index}% usage, ssa, or none: the default of the key mrindex
 \DeclareBoolOption{lint}% flowR's linter for every listing
@@ -964,7 +965,7 @@
 \ExplSyntaxOff
 % a frame around the vertices of a file of a graph of several listings (#1 its name, #2 the vertices)
 \newcommand\mrGraphGroup[2]{\begin{pgfonlayer}{background}\node[mr group,fit=#2](mr-g){};
-  \node[mr group label,anchor=south west] at (mr-g.north west) {#1};\end{pgfonlayer}}
+  \node[mr group label,anchor=south west] at (mr-g.north west) {\mrCellName{#1}};\end{pgfonlayer}}
 % [#1] the width the layout gives the vertex (cm), so that edges end on it
 \newcommand\mrGraphNode[6][0]{\global\expandafter\let\csname mr@gl@#5\endcsname\@empty
   \node[mr node,mr #5,minimum width=#1cm] (mr-#2) at (#3cm,#4cm) {#6};\mr@gbars{#5}{mr-#2}}
@@ -1281,6 +1282,7 @@
 \NewDocumentCommand \mrFlowrStatus { m m }
   {
     \str_if_eq:nnT {#1} { ok } { \cs_gset:cpn { mr@inst@ } {#2} }
+    \str_if_eq:nnF {#1} { ok } { \bool_gset_true:N \g__mr_nb_unknown_bool }
     \str_if_eq:nnF {#1} { ok }
       { \legacy_if:nTF { mr@flowr-required } { \msg_error:nnn } { \msg_warning:nnn } { magic-r } { flowr } {#2} }
   }
@@ -1305,7 +1307,10 @@
 
 % the label of a listing (key mrname) names its block for the queries below
 \tl_new:N \l__mr_label_tl
-\lst@Key { mrname } { } { \tl_set:Nn \l__mr_label_tl {#1} \def\mr@lstlabel@{#1} }
+\cs_new_protected:Npn \__mr_label:n #1 { \tl_set:Nn \l__mr_label_tl {#1} \def\mr@lstlabel@{#1} }
+\lst@Key { mrname } { } { \__mr_label:n {#1} }
+% the name of a listing (key name of listings) names it as well
+\lst@Key { name } \relax { \def\lst@intname{#1} \__mr_label:n {#1} }
 % the scope of a listing (key mrscope, \mrScope{name} for the listings that follow, \mrScope{} back
 % to the default): flowR analyzes the listings of each scope as one program, apart from the others
 \tl_new:N \l__mr_scope_tl
@@ -1419,7 +1424,7 @@
               }
               { \msg_error:nn { magic-r } { graphs } }
           }
-          { \mr@r@pending }
+          { \str_if_in:nnTF {#1} { cell } { \mr@nb@unknown { \mrNotebookUnknown } } { \mr@r@pending } }
       }
     \group_end:
   }
@@ -1466,21 +1471,163 @@
 % \mrNotebook[session={a,b,a}]{name}{a,b,c}: the listings a, b, c (key mrname) are the cells of a
 % notebook and the session the order they ran in. flowR's cell-order query tells for each cell whether
 % it runs top to bottom and what the session did to it: \mrCellState{name}{a} shows that for cell a,
-% \mrNotebookSummary{name} whether the notebook runs top to bottom, else an order it runs in
+% \mrNotebookSummary{name} whether the notebook runs top to bottom, else an order it runs in.
+% The other keys are how its cells look (mrcell, mrnotebook), \mrNotebookSetup{keys} sets them for all
 \tl_new:N \l__mr_nbsession_tl
+\tl_new:N \l__mr_nbnumbers_tl
+\tl_new:N \l__mr_nbplay_tl
+\tl_new:N \l__mr_nbstyle_tl
+\tl_new:N \l__mr_nbtitle_tl
+\tl_new:N \l__mr_nbgraph_tl
+\clist_new:N \l__mr_nbdraw_clist
+\bool_new:N \l__mr_nbcompact_bool
 \keys_define:nn { magic-r / notebook }
   {
     session .tl_set:N = \l__mr_nbsession_tl ,
     flowr   .tl_set:N = \l__mr_instance_tl ,
+    title   .tl_set:N = \l__mr_nbtitle_tl ,
+    draw    .clist_set:N = \l__mr_nbdraw_clist ,
+    compact .bool_set:N = \l__mr_nbcompact_bool ,
+    compact .default:n = true ,
+    numbers .choices:nn = { none , cell , continue } { \tl_set_eq:NN \l__mr_nbnumbers_tl \l_keys_choice_tl } ,
+    play    .choices:nn = { notebook , cells , none } { \tl_set_eq:NN \l__mr_nbplay_tl \l_keys_choice_tl } ,
+    style   .choices:nn = { rmd , qmd , ipynb } { \tl_set_eq:NN \l__mr_nbstyle_tl \l_keys_choice_tl } ,
+    graph   .choices:nn = { none , right , top } { \tl_set_eq:NN \l__mr_nbgraph_tl \l_keys_choice_tl } ,
   }
-\NewDocumentCommand \mrNotebook { O{} m m }
+\NewDocumentCommand \mrNotebookSetup { m } { \keys_set:nn { magic-r / notebook } {#1} }
+\mrNotebookSetup { numbers = cell , play = none , style = rmd , graph = none , draw = { graph , tree } }
+\legacy_if:nT { mr@playground } { \mrNotebookSetup { play = notebook } }
+\exp_args:NV \mrNotebookSetup \mr@notebook
+% the notebook the cells that follow belong to, its keys, how many cells it has, and their next line
+\tl_new:N \g__mr_nb_tl
+\cs_new_protected:Npn \__mr_nb_start:nn #1#2
+  {
+    \tl_gset:Nn \g__mr_nb_tl {#1}
+    \cs_gset:cpn { mr@nbkeys@ #1 } {#2}
+    \int_gzero_new:c { g__mr_nbcells_ #1 _int }
+    \int_gzero_new:c { g__mr_nbline_ #1 _int }
+    \int_gset:cn { g__mr_nbline_ #1 _int } { 1 }
+    \clist_gclear_new:c { g__mr_nbcells_ #1 _clist }
+  }
+\cs_new_protected:Npn \__mr_nb_keys:n #1 { \keys_set:nv { magic-r / notebook } { mr@nbkeys@ #1 } }
+\cs_new_protected:Npn \__mr_nb_request:nn #1#2
   {
     \group_begin:
-    \keys_set:nn { magic-r / notebook } {#1}
-    \__mr_request:nnnn { notebook } {#2} {#3}
-      { , ~ "session":" \tl_to_str:V \l__mr_nbsession_tl " }
+    \__mr_nb_keys:n {#1}
+    \__mr_request:nnnn { notebook } {#1} {#2}
+      {
+        , ~ "session":" \tl_to_str:V \l__mr_nbsession_tl "
+        \str_if_eq:VnT \l__mr_nbplay_tl { notebook } { , ~ "play":" \l__mr_nbstyle_tl " }
+      }
     \group_end:
   }
+\cs_generate_variant:Nn \__mr_nb_request:nn { ne }
+\NewDocumentCommand \mrNotebook { O{} m m } { \__mr_nb_start:nn {#2} {#1} \__mr_nb_request:nn {#2} {#3} }
+% the link of a notebook into flowR's playground (key play=notebook), on the frame of its first cell
+\NewDocumentCommand \mrNotebookPlay { m }
+  {
+    \bool_lazy_and:nnT { \cs_if_exist_p:N \href } { \cs_if_exist_p:c { mr@pg@nb- #1 } }
+      {
+        \tl_set:Ne \l_tmpa_tl { \exp_not:N \href { \mrPlaygroundUrl \mr@hashchar \use:c { mr@pg@nb- #1 } } }
+        \l_tmpa_tl { \mrPlayButton }
+      }
+  }
+% a cell: the keys of its notebook, its listing named by it (mrname) and numbered as the key numbers says
+\cs_new_protected:Npn \__mr_cell_begin:nn #1#2
+  {
+    \int_if_exist:cF { g__mr_nbcells_ #1 _int } { \__mr_nb_start:nn {#1} { } }
+    \__mr_nb_keys:n {#1}
+    \def \mr@nbname {#1}
+    \def \mr@cellname {#2}
+    \int_gincr:c { g__mr_nbcells_ #1 _int }
+    \clist_gput_right:cn { g__mr_nbcells_ #1 _clist } {#2}
+    \lstset { mrname = #2 }
+    \str_case:Vn \l__mr_nbnumbers_tl
+      {
+        { none } { \lstset { numbers = none } }
+        { continue } { \exp_args:Ne \lstset { firstnumber = \int_use:c { g__mr_nbline_ #1 _int } } }
+      }
+    \str_if_eq:VnF \l__mr_nbplay_tl { cells } { \lstset { mrplayground = false } }
+    \bool_lazy_all:nTF
+      {
+        { \str_if_eq_p:Vn \l__mr_nbplay_tl { notebook } } { ! \l__mr_nbbox_bool }
+        { \int_compare_p:nNn { \int_use:c { g__mr_nbcells_ #1 _int } } = { 1 } }
+      }
+      { \def \mr@cellplay { \mrNotebookPlay {#1} } }
+      { \let \mr@cellplay \prg_do_nothing: }
+    \dim_set:Nn \mr@gutter
+      { \bool_if:NTF \l__mr_nbcompact_bool { \str_if_eq:VnTF \l__mr_nbnumbers_tl { none } { 0pt } { \mrcellnumberwidth } } { \mrcellgutter } }
+  }
+\dim_new:N \mr@gutter
+\bool_new:N \l__mr_nbbox_bool
+\cs_new_protected:Npn \__mr_cell_end:n #1 { \int_gset:cn { g__mr_nbline_ #1 _int } { \value { lstnumber } } }
+\NewDocumentEnvironment { mrcell } { O { \g__mr_nb_tl } m }
+  {
+    \exp_args:Ne \__mr_cell_begin:nn {#1} {#2}
+    \bool_if:NTF \l__mr_nbcompact_bool { \begin { tcolorbox } [ mr~cell~compact ] } { \begin { tcolorbox } [ mr~cell ] }
+  }
+  { \end { tcolorbox } \__mr_cell_end:n { \mr@nbname } }
+% \begin{mrnotebook}[keys]{name} cells \end{mrnotebook}: a notebook in a box with a title, its cells
+% the mrcell in it, and (key graph) its cell graph and order tree (key draw) right of it or on top
+\NewDocumentEnvironment { mrnotebook } { O { } m }
+  {
+    \__mr_nb_start:nn {#2} {#1}
+    \__mr_nb_keys:n {#2}
+    \tl_if_empty:NT \l__mr_nbtitle_tl { \tl_set:Nn \l__mr_nbtitle_tl {#2} }
+    \def \mr@nbname {#2}
+    \bool_set_true:N \l__mr_nbbox_bool
+    \str_if_eq:VnT \l__mr_nbplay_tl { notebook } { \tl_put_right:Nn \l__mr_nbtitle_tl { \hfill \mrNotebookPlay {#2} } }
+    \use:e { \exp_not:N \begin { tcolorbox } [ mr~notebook~ \l__mr_nbgraph_tl , title = \exp_not:V \l__mr_nbtitle_tl ] }
+  }
+  {
+    \str_if_eq:VnT \l__mr_nbgraph_tl { right } { \tcblower \mr@nbgraphs { \par \medskip } }
+    \end { tcolorbox }
+    \__mr_nb_request:ne {#2} { \clist_use:cn { g__mr_nbcells_ #2 _clist } { , } }
+    \__mr_aux:e { \token_to_str:N \mr@nbcells {#2} { \clist_use:cn { g__mr_nbcells_ #2 _clist } { , } } }
+  }
+% the graphs of the notebook (\mr@nbname), by its cells of the last run, #1 between them
+\cs_new_protected:Npn \mr@nbcells #1#2 { \cs_gset:cpn { mr@nbcells@ #1 } {#2} }
+\cs_new_protected:Npn \mr@nbgraphs #1
+  {
+    \group_begin:
+    \centering
+    \cs_if_exist:cTF { mr@nbcells@ \mr@nbname }
+      {
+        \clist_if_in:NnT \l__mr_nbdraw_clist { graph } { \exp_args:Nv \mrCellGraph { mr@nbcells@ \mr@nbname } }
+        \clist_if_in:NnT \l__mr_nbdraw_clist { tree } { #1 \exp_args:Nv \mrCellOrderTree { mr@nbcells@ \mr@nbname } }
+      }
+      { \mr@r@pending }
+    \par
+    \group_end:
+  }
+% \mrNotebookFile[keys]{name}{file}: a notebook from a file (.Rmd, .qmd, .ipynb) as mrnotebook, its code
+% cells as mrcell, the text between them as text; the script writes it as \jobname.mr-nb-<name>.tex
+\NewDocumentCommand \mrNotebookFile { O { } m m }
+  {
+    \file_if_exist:nTF {#3}
+      {
+        \__mr_request:nnnn { notebook-file } {#2} { }
+          { , ~ "path":" \file_full_name:n {#3} ", ~ "md5":" \file_mdfive_hash:n {#3} ", ~ "env":" \mrLanguage " }
+        \begin { mrnotebook } [ title = \texttt { \tl_to_str:n {#3} } , #1 ] {#2}
+        \file_if_exist_input:nF { \c_sys_jobname_str .mr-nb- #2 .tex } { \mr@r@pending }
+        \end { mrnotebook }
+      }
+      { \msg_warning:nnn { magic-r } { notebook-file } {#3} }
+  }
+\msg_new:nnn { magic-r } { notebook-file } { The~notebook~file~'#1'~is~not~there. }
+% the session of a Jupyter notebook by its execution counts, unless the key session gives one
+\NewDocumentCommand \mrNotebookFileSession { m }
+  { \cs_gset:cpe { mr@nbkeys@ \g__mr_nb_tl } { session = {#1} , \exp_not:v { mr@nbkeys@ \g__mr_nb_tl } } }
+\NewDocumentCommand \mrNotebookHeading { m } { \par\smallskip\textbf{#1}\par }
+% without the cell-order query (an older flowR, none, flowr=off) the answers are unknown, not pending
+\bool_new:N \g__mr_nb_unknown_bool
+\str_if_eq:VnT \g__mr_flowr_run_str { off } { \bool_gset_true:N \g__mr_nb_unknown_bool }
+\msg_new:nnn { magic-r } { lacks }
+  { #2~has~no~#1~query,~so~notebooks~show~no~states.~A~flowR~with~it~goes~into~the~option~flowr-command. }
+\NewDocumentCommand \mrFlowrLacks { m m }
+  { \bool_gset_true:N \g__mr_nb_unknown_bool \msg_warning:nnnn { magic-r } { lacks } {#1} {#2} }
+\NewDocumentCommand \mrNotebookUnknown { } { \textcolor{black!45}{unknown} }
+\cs_new:Npn \mr@nb@unknown #1 { \bool_if:NTF \g__mr_nb_unknown_bool {#1} { \mr@r@pending } }
 % answers: #3 what the session did (stale, out of order, repeated, missing, edited, up to date, empty: did not run),
 % #4 what the cell reads of cells below it (empty: it runs top to bottom), #5 why it has its state,
 % #6 when it ran (its places in the session, '2,5'); \mrNotebookRun{name}{cell}{state} is a run of the
@@ -1504,7 +1651,7 @@
         \exp_args:Nc \seq_map_indexed_inline:Nn { g__mr_nbruns_ #1 _seq }
           { \int_compare:nNnF {##1} = { 1 } { \mrNotebookArrow } \__mr_nb_run:nn ##2 }
       }
-      { \mr@r@pending }
+      { \mr@nb@unknown { \mrNotebookUnknown } }
   }
 \cs_new_protected:Npn \__mr_nb_run:nn #1#2 { \mrNotebookStep { \mrCellName {#1} } {#2} }
 % a step of the runs: #1 the cell, #2 the state of its last run (empty: not its last run)
@@ -1523,8 +1670,8 @@
 \NewExpandableDocumentCommand \mrCellRuns { m m } { \cs_if_exist_use:c { mr@nbruns@ #1 @ #2 } }
 \NewDocumentCommand \mrNotebookTop { m m m }
   { \cs_gset:cpn { mr@nbtop@ #1 } { \mrNotebookVerdict {#2} {#3} } }
-\NewDocumentCommand \mrCellState { m m } { \cs_if_exist_use:cF { mr@nb@ #1 @ #2 } { \mr@r@pending } }
-\NewDocumentCommand \mrNotebookSummary { m } { \cs_if_exist_use:cF { mr@nbtop@ #1 } { \mr@r@pending } }
+\NewDocumentCommand \mrCellState { m m } { \cs_if_exist_use:cF { mr@nb@ #1 @ #2 } { \mr@nb@unknown { } } }
+\NewDocumentCommand \mrNotebookSummary { m } { \cs_if_exist_use:cF { mr@nbtop@ #1 } { \mr@nb@unknown { \mrNotebookUnknown } } }
 % the color of a state, for its frame, badge and step of the runs: \mrCellStateColor{state}{when it has none}
 \cs_gset:cpn { mr@cellcolor@stale } { mrwarning }
 \cs_gset:cpn { mr@cellcolor@edited } { mrwarning }
@@ -2893,17 +3040,30 @@
   \edef\mr@t{\noexpand\mr@r@input{lMagicR}{\unexpanded\expandafter{\mr@r@fileopts}}{\mr@r@file}}\mr@t}
 \newwrite\mr@r@out
 
-% \begin{mrcell}{notebook}{cell} ... \end{mrcell}: a cell of a notebook (\mrNotebook) around its listing,
-% named in the margin with when it ran below the name, what its runs did in its corner, and framed by that
+% \begin{mrcell}[notebook]{cell} ... \end{mrcell}: a cell of a notebook (\mrNotebook, mrnotebook) around its
+% listing, named in the margin with when it ran before the name, what its runs did in its corner, and
+% framed by that; compact (key compact) with its name and state on the top of its frame
 \ifmr@notebooks
 \colorlet{mrcellframe}{black!25}
 \def\mr@cellframe#1{\mrCellStateColor{#1}{mrcellframe}}
 \def\mrcellgutter{9mm}
-\newtcolorbox{mrcell}[2]{enhanced,colback=black!2,colframe=\mr@cellframe{\mrCellStateName{#1}{#2}},
-  boxrule=.5pt,leftrule=1.6pt,arc=1.5pt,left=3pt,right=3pt,top=0pt,bottom=-1pt,
-  enlarge left by=\mrcellgutter,width=\linewidth-\mrcellgutter,before skip=6pt,after skip=4pt,
-  overlay={\node[anchor=north east,font=\footnotesize\sffamily,inner sep=0pt,align=right]
-      at ([xshift=-1.6mm,yshift=-3pt]frame.north west) {\mrCellName{#2}\\[-1pt]{\tiny\color{black!50}\mrCellRuns{#1}{#2}}};},
-  finish={\node[anchor=east,inner sep=0pt,fill=white] at ([xshift=-4pt]frame.north east) {\mrCellState{#1}{#2}};}}
+\def\mrcellnumberwidth{4.5mm}
+\def\mr@cellruns{{\tiny\color{black!50}\mrCellRuns{\mr@nbname}{\mr@cellname}}}
+\tcbset{mr cell/.style={enhanced,colback=black!2,colframe=\mr@cellframe{\mrCellStateName{\mr@nbname}{\mr@cellname}},
+    boxrule=.5pt,leftrule=1.6pt,arc=1.5pt,left=3pt,right=3pt,top=0pt,bottom=-1pt,
+    enlarge left by=\mr@gutter,width=\linewidth-\mr@gutter,before skip=6pt,after skip=4pt,
+    overlay={\node[anchor=north east,font=\footnotesize\sffamily,inner sep=0pt]
+      at ([xshift=-1.6mm,yshift=-3pt]frame.north west) {\mr@cellruns\,\mrCellName{\mr@cellname}};},
+    finish={\node[anchor=east,inner sep=0pt,fill=white] at ([xshift=-4pt]frame.north east) {\mrCellState{\mr@nbname}{\mr@cellname}};
+      \node[anchor=north west,inner sep=0pt] at ([xshift=\mrPlayOffset,yshift=-2pt]frame.north east) {\mr@cellplay};}},
+  mr cell compact/.style={mr cell,before skip=5pt,after skip=0pt,top=-1pt,bottom=-2pt,
+    overlay={\node[anchor=west,font=\scriptsize\sffamily,inner sep=1pt,fill=white]
+      at ([xshift=4pt]frame.north west) {\mrCellName{\mr@cellname}\enspace\mr@cellruns};}},
+  mr notebook/.style={enhanced,colback=white,colframe=black!30,coltitle=black,colbacktitle=black!5,
+    fonttitle=\sffamily\bfseries\small,boxrule=.5pt,arc=2pt,left=2pt,right=4pt,top=1pt,bottom=4pt,
+    lefthand ratio=.62,sidebyside gap=8pt,segmentation style={draw=none}},
+  mr notebook none/.style={mr notebook},
+  mr notebook right/.style={mr notebook,sidebyside,sidebyside align=top seam},
+  mr notebook top/.style={mr notebook,before upper={\mr@nbgraphs{\hfill}\medskip}}}
 \fi
 \endinput

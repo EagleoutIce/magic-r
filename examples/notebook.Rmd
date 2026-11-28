@@ -1,0 +1,17 @@
+---
+title: Scores
+---
+# Scores
+
+Read the `scores` and keep those that passed.
+
+```{r read}
+scores <- c(48, 91, 67, 73)
+passed <- scores[scores >= 50]
+```
+
+Their mean is the summary of the course.
+
+```{r summary}
+mean(passed)
+```
