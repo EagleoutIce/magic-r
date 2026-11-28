@@ -1482,8 +1482,12 @@
 \tl_new:N \l__mr_nbtree_tl
 \bool_new:N \l__mr_nbcompact_bool
 \bool_new:N \l__mr_nbarrows_bool
+\tl_new:N \l__mr_nblabel_tl
+\tl_new:N \l__mr_nbcelllabel_tl
 \keys_define:nn { magic-r / notebook }
   {
+    label   .tl_set:N = \l__mr_nblabel_tl ,
+    cell~label .tl_set:N = \l__mr_nbcelllabel_tl ,
     session .tl_set:N = \l__mr_nbsession_tl ,
     flowr   .tl_set:N = \l__mr_instance_tl ,
     title   .tl_set:N = \l__mr_nbtitle_tl ,
@@ -1527,7 +1531,15 @@
     \group_end:
   }
 \cs_generate_variant:Nn \__mr_nb_request:nn { ne }
-\NewDocumentCommand \mrNotebook { O{} m m } { \__mr_nb_start:nn {#2} {#1} \__mr_nb_request:nn {#2} {#3} }
+\NewDocumentCommand \mrNotebook { O{} m m }
+  {
+    \__mr_nb_start:nn {#2} {#1}
+    \cs_if_eq:NNT \@onlypreamble \@notprerr { \group_begin: \__mr_nb_keys:n {#2} \__mr_nb_label:n {#2} \group_end: }
+    \__mr_nb_request:nn {#2} {#3}
+  }
+% the label of a notebook, by the keys of it set (label, else nb:name)
+\cs_new_protected:Npn \__mr_nb_label:n #1
+  { \__mr_label:nnn { mrnotebook } { \tl_to_str:n {#1} } { \tl_if_empty:NTF \l__mr_nblabel_tl { nb: #1 } { \l__mr_nblabel_tl } } }
 % the link of a notebook into flowR's playground (key play=notebook), on the frame of its first cell
 \NewDocumentCommand \mrNotebookPlay { m }
   {
@@ -1546,6 +1558,19 @@
     \def \mr@cellname {#2}
     \int_gincr:c { g__mr_nbcells_ #1 _int }
     \clist_gput_right:cn { g__mr_nbcells_ #1 _clist } {#2}
+    \tl_if_empty:NT \l__mr_celllabel_tl
+      {
+        \tl_set:Ne \l__mr_celllabel_tl
+          {
+            \tl_if_empty:NTF \l__mr_nbcelllabel_tl { cell: #1 : } { \l__mr_nbcelllabel_tl }
+            \str_if_eq:eeTF { \str_range:nnn {#2} { 1 } { \str_count:n {#1} + 1 } } { #1 - }
+              { \str_range:nnn {#2} { \str_count:n {#1} + 2 } { -1 } } {#2}
+          }
+      }
+    \cs_if_exist:cTF { mr@nbname@ #2 }
+      { \cs_set:Npn \l__mr_cellref_tl { \mrCellName {#2} } }
+      { \tl_set:Ne \l__mr_cellref_tl { \int_use:c { g__mr_nbcells_ #1 _int } } }
+    \tl_set:Ne \mr@cellref { \exp_not:N \__mr_label:nnn { mrcell } { \exp_not:V \l__mr_cellref_tl } { \l__mr_celllabel_tl } }
     \lstset { mrname = #2 }
     \str_case:Vn \l__mr_nbnumbers_tl
       {
@@ -1587,12 +1612,44 @@
 \NewDocumentCommand \mrCellLine { m } { \tl_gset:Nn \g__mr_cellline_tl {#1} }
 \bool_new:N \l__mr_nbbox_bool
 \cs_new_protected:Npn \__mr_cell_end:n #1 { \int_gset:cn { g__mr_nbline_ #1 _int } { \value { lstnumber } } }
-\NewDocumentEnvironment { mrcell } { O { \g__mr_nb_tl } m }
+% the label of a box (in its phantom), shown as #2 by \ref and \cref (counter #1), with an anchor of hyperref
+\newcounter { mrcell }
+\newcounter { mrnotebook }
+\def \theHmrcell { \arabic { mrcell } }
+\def \theHmrnotebook { \arabic { mrnotebook } }
+\cs_new_protected:Npn \__mr_label:nnn #1#2#3
   {
-    \exp_args:Ne \__mr_cell_begin:nn {#1} {#2}
+    \cs_set:cpn { the #1 } {#2}
+    \refstepcounter {#1}
+    \cs_if_exist:NT \hyper@anchorstart { \Hy@raisedlink { \hyper@anchorstart { \@currentHref } \hyper@anchorend } }
+    \label {#3}
+  }
+\AtBeginDocument
+  {
+    \cs_if_exist:NT \crefname
+      {
+        \crefname { mrcell } { cell } { cells } \Crefname { mrcell } { Cell } { Cells }
+        \crefname { mrnotebook } { notebook } { notebooks } \Crefname { mrnotebook } { Notebook } { Notebooks }
+      }
+  }
+% the keys of a cell: its notebook (a key without value) and its label
+\tl_new:N \l__mr_cellnb_tl
+\tl_new:N \l__mr_celllabel_tl
+\tl_new:N \l__mr_cellref_tl
+\keys_define:nn { magic-r / cell }
+  {
+    label .tl_set:N = \l__mr_celllabel_tl ,
+    unknown .code:n = \tl_set:Ne \l__mr_cellnb_tl { \l_keys_key_str } ,
+  }
+\NewDocumentEnvironment { mrcell } { O { } m }
+  {
+    \tl_set_eq:NN \l__mr_cellnb_tl \g__mr_nb_tl
+    \tl_clear:N \l__mr_celllabel_tl
+    \keys_set:nn { magic-r / cell } {#1}
+    \exp_args:NV \__mr_cell_begin:nn \l__mr_cellnb_tl {#2}
     \mr@cellsetcorner
     \use:e { \exp_not:N \begin { tcolorbox } [ mr~cell \bool_if:NT \l__mr_nbcompact_bool { ~compact }
-      \tl_if_empty:NF \mr@nbaid { , mr~cell~arrows } ] }
+      \tl_if_empty:NF \mr@nbaid { , mr~cell~arrows } , phantom = \exp_not:N \mr@cellref ] }
   }
   { \end { tcolorbox } \__mr_cell_end:n { \mr@nbname } }
 % \begin{mrnotebook}[keys]{name} cells \end{mrnotebook}: a notebook in a box with a title, whether it runs
@@ -1617,7 +1674,8 @@
     \use:e
       {
         \exp_not:N \begin { tcolorbox } [ mr~notebook \l_tmpa_tl
-          \bool_if:NT \l__mr_nbarrows_bool { , mr~notebook~arrows } , title = \exp_not:V \l__mr_nbtitle_tl
+          \bool_if:NT \l__mr_nbarrows_bool { , mr~notebook~arrows } , title = \exp_not:V \l__mr_nbtitle_tl ,
+          phantom = { \exp_not:N \__mr_nb_label:n { \exp_not:n {#2} } }
           \box_if_empty:NF \l__mr_nbright_box { , righthand~width = \dim_use:N \box_wd:N \l__mr_nbright_box } ]
       }
   }

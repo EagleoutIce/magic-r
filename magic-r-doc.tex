@@ -859,7 +859,13 @@ The keys, also for all notebooks with \cmd{mrNotebookSetup}\TT{\{keys\}} or the 
   reads to where another cell defines it, over the code as \key{mrarrows} does (\cref{sec:arrows}).
 \item \key[flowr]{play}\TT{=notebook} gives the box a button into flowR's playground, \TT{cells} gives one to each cell,
   and \TT{none} leaves it out. \key[flowr]{style}\TT{=rmd|qmd|ipynb} is the file it opens.
+\item \key{label} names the notebook for \TT{\textbackslash ref} and \TT{\textbackslash cref} (\TT{nb:name} by default),
+  \key{cell label} is the prefix of the labels of its cells (\TT{cell:name:} by default).
 \end{description}
+Each notebook and each cell gets a label and, with \pkg{hyperref}, an anchor at its box. A cell is shown by its number in the
+notebook, or by its name where \cmd{mrNameCell} names it, and \pkg{cleveref} calls them notebook and cell.
+\TT{\textbackslash begin\{mrcell\}[name,label=x]\{a\}} sets the notebook and the label of one cell.
+A cell of a notebook file is named \TT{name-chunk}, its label is \TT{cell:name:chunk}.
 How it looks can be redefined:
 \begin{description}
 \item the colors \TT{mrcellstale}, \TT{mrcelledited}, \TT{mrcelloutoforder}, \TT{mrcellrepeated}, \TT{mrcellmissing},
@@ -972,6 +978,16 @@ A Jupyter notebook brings its session along, the order of its execution counts. 
 \end{latex}
 \mrNotebookFile[compact]{growth}{examples/notebook.ipynb}
 \end{minipage}
+
+\subsubsection*{References}
+\begin{latex}
+\Cref{nb:order} does not run top to bottom, as \cref{cell:order:show} reads
+what only \cref{cell:order:make} provides. \Cref{cell:scores:summary} of
+\cref{nb:scores} is on page~\pageref{cell:scores:summary}.
+\end{latex}
+\Cref{nb:order} does not run top to bottom, as \cref{cell:order:show} reads
+what only \cref{cell:order:make} provides. \Cref{cell:scores:summary} of
+\cref{nb:scores} is on page~\pageref{cell:scores:summary}.
 
 \section{Computing with R}\label{sec:r}
 \needsr{} With the option \TT{eval}, one \TT{Rscript} answers all queries of a run at its end
