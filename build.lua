@@ -77,7 +77,7 @@ typesetruns = 4
 function docinit_hook()
     cp("bench-results.tex", "bench", typesetdir)
     mkdir(typesetdir .. "/examples")
-    cp("notebook.Rmd", "examples", typesetdir .. "/examples")
+    cp("notebook.*", "examples", typesetdir .. "/examples")
     return copy_xlistings(typesetdir)
 end
 
