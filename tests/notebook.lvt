@@ -1,0 +1,23 @@
+% The states flowR's cell-order query gives the cells of a notebook, and the verdict on its order.
+\input{regression-test}
+\documentclass{article}
+\usepackage[database=testlinks,flowr=off]{magic-r}
+\usepackage{mrtest}
+\begin{document}
+\WarmUp
+% the badges a state shows, by color and text
+\RenewDocumentCommand \mrCellBadge { m m } { \typeout{BADGE: #1 / #2} }
+\START
+\mrNotebookCell{run}{C1}{up to date}{}{}{1}
+\mrNotebookCell{run}{C2}{stale}{}{C1 changed or ran again}{2}
+\mrNotebookCell{run}{C3}{out of order}{reads x of C4}{used x of C4}{3,5}
+\mrNotebookCell{run}{C4}{}{}{}{}
+\mrNotebookTop{run}{C3}{C1,C2,C4,C3}
+\TEST{up to date}{\Typeset{\mrCellState{run}{C1}}}
+\TEST{stale}{\Typeset{\mrCellState{run}{C2}}}
+\TEST{out of order and not top to bottom}{\Typeset{\mrCellState{run}{C3}}}
+\TEST{did not run}{\Typeset{\mrCellState{run}{C4}}}
+\TEST{verdict}{\setbox0\hbox{\mrNotebookSummary{run}}\showbox0}
+\TEST{not answered yet}{\Typeset{\mrCellState{other}{C1}}}
+\TEST{state colors}{\Typeset{\mrCellStateColor{stale}{x},\mrCellStateColor{edited}{x},\mrCellStateColor{out of order}{x},\mrCellStateColor{repeated}{x},\mrCellStateColor{missing}{x},\mrCellStateColor{not top to bottom}{x},\mrCellStateColor{up to date}{none}}}
+\END

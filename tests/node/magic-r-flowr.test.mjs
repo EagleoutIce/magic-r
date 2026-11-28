@@ -446,6 +446,19 @@ test('the linter marks the columns of its findings, backtick names link at their
 		'\\mrFlowLintNote{4@1}{\\mrLintRule{unused-definitions}{Unused-Definitions}, \\mrLintRule{absolute-file-paths}{Absolute-File-Paths}}',
 		'\\mrFlowLintPlay{4@1}{lint:unused-definitions,lint:absolute-file-paths}{1}', '\\mrFlowLintPlay{4@2}{lint:absolute-file-paths}{1}'
 	]);
+	// the cells of a notebook: C3 used the data of C4 when it ran again, C2 reads what only C3 provides
+	const nb = { name: 'run', files: [{ name: 'C1' }, { name: 'C2' }, { name: 'C3' }, { name: 'C4' }], session: 'C1,C3,C2,C4,C3' };
+	const nbAnswer = { 'cell-order': { results: [{
+		failures: [{ cell: 1, missing: [{ name: 'x', resource: 'variable', providers: [2] }] }],
+		orders:   [[0, 2, 1, 3]],
+		states:   [{ cell: 0, state: 'up to date' }, { cell: 1, state: 'up to date' }, { cell: 2, state: 'out of order', below: { name: 'data', resource: 'variable', providers: [1, 3] } }, { cell: 3, state: 'stale', because: 0 }]
+	}] } };
+	assert.deepEqual(m.notebookTexts(nb, nbAnswer), [
+		'\\mrNotebookCell{run}{C1}{up to date}{}{}{1}', '\\mrNotebookCell{run}{C2}{up to date}{reads x of C3}{}{3}',
+		'\\mrNotebookCell{run}{C3}{out of order}{}{used data of C4}{2,5}', '\\mrNotebookCell{run}{C4}{stale}{}{C1 changed or ran again}{4}',
+		'\\mrNotebookRun{run}{C1}{up to date}', '\\mrNotebookRun{run}{C3}{}', '\\mrNotebookRun{run}{C2}{up to date}', '\\mrNotebookRun{run}{C4}{stale}', '\\mrNotebookRun{run}{C3}{out of order}',
+		'\\mrNotebookTop{run}{C2}{C1,C3,C2,C4}'
+	]);
 	const unit = {
 		answer: {
 			dataflow: { graph: { vertexInformation: [[0, { tag: 'vdef' }], [1, { tag: 'use' }]], edgeInformation: [[1, [[0, { types: 1 }]]]] } },
@@ -951,6 +964,19 @@ test('every kind of node and edge of the graphs has a TikZ style and a name in t
 		assert.ok(listed.has(kind), `'${kind}' is not in \\mr@glkinds or \\mr@gledges`);
 		assert.ok(names.has(kind), `no legend name \\mr@glname@${kind}`);
 	}
+});
+
+test('the orders of a notebook as a tree, and its cell graph as a dataflow graph framed by cell', () => {
+	const files = [{ name: 'A', from: 1, to: 1 }, { name: 'B', from: 2, to: 2 }];
+	const tree = m.cellOrderTree('t', { 'cell-order': { results: [{ cells: [{}, {}], orders: [[0, 1], [1]], more: false }] } }, { files });
+	for(const kind of ['nbstart', 'nbcell', 'nbdone', 'nbstuck']) {
+		assert.match(tree, new RegExp(`\\{${kind}\\}`), kind);
+	}
+	assert.equal(m.cellOrderTree('t', {}), undefined);
+	const graph = { vertexInformation: [[0, { tag: 'vdef' }], [1, { tag: 'use' }]], edgeInformation: [[1, [[0, { types: 1 }]]]] };
+	const cells = m.cellGraph('g', { 'cell-order': { results: [{ graph }] }, 'location-map': { map: { ids: { 0: [0, [1, 1, 1, 1]], 1: [0, [2, 1, 2, 1]] } } } }, ['x <- 1', 'x'], { files });
+	assert.match(cells, /\\mrGraphGroup\{A\}/);
+	assert.match(cells, /\\mrGraphGroup\{B\}/);
 });
 
 test('a session of flowR\'s REPL: each input with what flowR prints for it', () => {

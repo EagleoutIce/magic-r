@@ -25,6 +25,7 @@
 \DeclareBoolOption{flowr-required}% no flowR is an error
 \DeclareBoolOption{dependencies}% highlight lines that read, write, ...
 \DeclareBoolOption{operators}% link operators and keywords to R's help
+\DeclareBoolOption{notebooks}% the environment mrcell, a cell of a notebook with what its runs did
 \DeclareStringOption[dim]{slices}% dim: gray out what a slice drops, hide: leave it out
 \DeclareStringOption[none]{index}% usage, ssa, or none: the default of the key mrindex
 \DeclareBoolOption{lint}% flowR's linter for every listing
@@ -848,6 +849,7 @@
 \newif\ifmr@interall
 \ifx\mr@interactive\@empty\else\mr@graphstrue\RequirePackage{ocgx2}\fi
 \def\mr@t{all}\ifx\mr@interactive\mr@t\mr@interalltrue\fi
+\ifmr@notebooks\RequirePackage{tcolorbox}\tcbuselibrary{skins}\fi
 \ifmr@graphs\RequirePackage{tikz}\usetikzlibrary{arrows.meta,calc,shapes.misc,fit,backgrounds}
 \tikzset{mr graph/.style={font=\ttfamily\scriptsize,>={Kite[length=3.4pt,width=2.8pt]},line cap=round,
     baseline=(current bounding box.center)},
@@ -866,6 +868,11 @@
   mr cgmain/.style={rounded rectangle,draw=mrg-def!75,line width=.8pt,fill=gray!4},
   mr cgfun/.style={mr vdef},
   mr cgbuiltin/.style={rounded rectangle,draw=gray!45,fill=gray!5,text=gray!75!black},
+  % the orders of a notebook: from the start through its cells, an order that runs all of them ends
+  % in a cell drawn bold, one that cannot in a leaf saying what is left
+  mr nbstart/.style={mr cgmain}, mr nbcell/.style={mr vdef},
+  mr nbdone/.style={mr vdef,line width=1pt,draw=mrg-value!70},
+  mr nbstuck/.style={rounded rectangle,densely dashed,draw=gray!50,text=gray!70!black},
   mr block/.style={sharp corners,fill=gray!4,font=\ttfamily\scriptsize},
   % in the control flow graph, the entry and the exits are stadiums and conditions hexagons, as in
   % flow charts
@@ -883,7 +890,7 @@
   mr body/.style={densely dotted,draw=mrg-def!60}, mr unreach/.style={densely dotted,draw=gray!35},
   % the call graph: all edges are calls, the color of the code; in the control flow graph, the place
   % where a function forces an argument leads into it (R computes arguments when they are needed)
-  mr cgcall/.style={}, mr forces/.style={densely dashed,draw=mrg-call!55},
+  mr cgcall/.style={}, mr forces/.style={densely dashed,draw=mrg-call!55}, mr then/.style={},
   mr edge label/.style={font=\ttfamily\tiny,fill=white,inner sep=.6pt,outer sep=.6pt},
   mr group/.style={draw=gray!35,fill=gray!3,rounded corners=4pt,inner sep=7pt},
   mr group label/.style={font=\ttfamily\tiny,text=gray!70!black,inner sep=2pt},
@@ -892,8 +899,8 @@
 \fi
 % #3 the legend (dataflow graphs): what the shapes and the edges of the graph mean
 \def\mr@drawgraph#1#2#3{\begin{tikzpicture}[mr graph,#1]\mr@glreset#2#3\end{tikzpicture}}
-\def\mr@glkinds{vdef,fdef,use,value,fcall,entry,block,branch,exit,dead,cgmain,cgfun,cgbuiltin}
-\def\mr@gledges{reads,definedBy,calls,returns,argument,flow,cond,back,body,unreach,cgcall,forces}
+\def\mr@glkinds{vdef,fdef,use,value,fcall,entry,block,branch,exit,dead,cgmain,cgfun,cgbuiltin,nbstart,nbcell,nbdone,nbstuck}
+\def\mr@gledges{reads,definedBy,calls,returns,argument,flow,cond,back,body,unreach,cgcall,forces,then}
 \def\mr@glreset{\edef\mr@t{\mr@glkinds,\mr@gledges}%
   \@for\mr@t:=\mr@t\do{\global\expandafter\let\csname mr@gl@\mr@t\endcsname\relax}}
 \def\mr@glname@vdef{definition}\def\mr@glname@fdef{function}\def\mr@glname@use{use}
@@ -903,6 +910,7 @@
 \def\mr@glname@branch{condition}\def\mr@glname@exit{exit}\def\mr@glname@flow{flow}
 \def\mr@glname@cond{branch (T, F)}\def\mr@glname@back{loop}\def\mr@glname@body{body}\def\mr@glname@cgcall{calls}\def\mr@glname@forces{forces}\def\mr@glname@dead{unreachable}\def\mr@glname@unreach{after a return}
 \def\mr@glname@cgmain{top level}\def\mr@glname@cgfun{function}\def\mr@glname@cgbuiltin{R fn}
+\def\mr@glname@nbstart{start}\def\mr@glname@nbcell{cell}\def\mr@glname@nbdone{all ran}\def\mr@glname@nbstuck{stuck}\def\mr@glname@then{then}
 % whether a graph has a legend: the key legend of \mrDataflowGraph, else the option graphs-legend
 \newif\ifmr@legend
 % the legend: a box with the shapes and the edges of the graph in two columns, where the script found
@@ -1419,6 +1427,11 @@
 \NewDocumentCommand \mrDataflowGraph { O{} m } { \__mr_graph:nnn { dataflow } {#1} {#2} }
 \NewDocumentCommand \mrControlFlowGraph { O{} m } { \__mr_graph:nnn { control-flow } {#1} {#2} }
 \NewDocumentCommand \mrCallGraph { O{} m } { \__mr_graph:nnn { call-graph } {#1} {#2} }
+% \mrCellGraph{a,b,c}: the listings a, b, c as the cells of a notebook, and what each reads of the others
+% as flowR's cell graph, a dataflow graph with the vertices of each cell framed; \mrCellOrderTree{a,b,c}
+% the orders the cells run in as a tree
+\NewDocumentCommand \mrCellGraph { O{} m } { \__mr_graph:nnn { cell-graph } {#1} {#2} }
+\NewDocumentCommand \mrCellOrderTree { O{} m } { \__mr_graph:nnn { cell-orders } {#1} {#2} }
 % from the answer: #1 name, #2 nodes, #3 edges
 \NewDocumentCommand \mrFlowrGraph { m +m +m }
   {
@@ -1449,6 +1462,100 @@
   }
 \NewDocumentCommand \mrFlowrValue { m } { \cs_if_exist_use:cF { mr@answer@ #1 } { \mr@r@pending } }
 \NewDocumentCommand \mrFlowrResult { m m } { \cs_gset:cpn { mr@answer@ #1 } {#2} }
+
+% \mrNotebook[session={a,b,a}]{name}{a,b,c}: the listings a, b, c (key mrname) are the cells of a
+% notebook and the session the order they ran in. flowR's cell-order query tells for each cell whether
+% it runs top to bottom and what the session did to it: \mrCellState{name}{a} shows that for cell a,
+% \mrNotebookSummary{name} whether the notebook runs top to bottom, else an order it runs in
+\tl_new:N \l__mr_nbsession_tl
+\keys_define:nn { magic-r / notebook }
+  {
+    session .tl_set:N = \l__mr_nbsession_tl ,
+    flowr   .tl_set:N = \l__mr_instance_tl ,
+  }
+\NewDocumentCommand \mrNotebook { O{} m m }
+  {
+    \group_begin:
+    \keys_set:nn { magic-r / notebook } {#1}
+    \__mr_request:nnnn { notebook } {#2} {#3}
+      { , ~ "session":" \tl_to_str:V \l__mr_nbsession_tl " }
+    \group_end:
+  }
+% answers: #3 what the session did (stale, out of order, repeated, missing, edited, up to date, empty: did not run),
+% #4 what the cell reads of cells below it (empty: it runs top to bottom), #5 why it has its state,
+% #6 when it ran (its places in the session, '2,5'); \mrNotebookRun{name}{cell}{state} is a run of the
+% session in order, with the state of the cell if it was its last run
+\NewDocumentCommand \mrNotebookCell { m m m m m m }
+  {
+    \cs_gset:cpn { mr@nb@ #1 @ #2 } { \mrCellBadges {#3} {#4} {#5} }
+    \cs_gset:cpn { mr@nbstate@ #1 @ #2 } { \tl_if_blank:nTF {#4} {#3} { not~top~to~bottom } }
+    \cs_gset:cpn { mr@nbruns@ #1 @ #2 } {#6}
+  }
+\NewDocumentCommand \mrNotebookRun { m m m }
+  {
+    \cs_if_exist:cF { g__mr_nbruns_ #1 _seq } { \seq_new:c { g__mr_nbruns_ #1 _seq } }
+    \seq_gput_right:cn { g__mr_nbruns_ #1 _seq } { {#2} {#3} }
+  }
+% \mrNotebookRuns{name}: the runs of the session, a cell whose last run went wrong marked
+\NewDocumentCommand \mrNotebookRuns { m }
+  {
+    \seq_if_exist:cTF { g__mr_nbruns_ #1 _seq }
+      {
+        \exp_args:Nc \seq_map_indexed_inline:Nn { g__mr_nbruns_ #1 _seq }
+          { \int_compare:nNnF {##1} = { 1 } { \mrNotebookArrow } \__mr_nb_run:nn ##2 }
+      }
+      { \mr@r@pending }
+  }
+\cs_new_protected:Npn \__mr_nb_run:nn #1#2 { \mrNotebookStep { \mrCellName {#1} } {#2} }
+% a step of the runs: #1 the cell, #2 the state of its last run (empty: not its last run)
+\NewDocumentCommand \mrNotebookStep { m m }
+  {
+    \mrCellChip { \mrCellStateColor {#2} { black!45 } } {#1}
+  }
+\NewDocumentCommand \mrNotebookArrow { } { \,\textcolor{black!45}{\(\to\)}\, }
+\NewDocumentCommand \mrCellChip { m m }
+  { \textcolor{#1}{\sffamily\footnotesize\bfseries #2} }
+% how a cell is named where its label (C1) is not what to show, \mrNameCell{C1}{\(C_1\)}
+\NewDocumentCommand \mrNameCell { m m } { \cs_gset:cpn { mr@nbname@ #1 } {#2} }
+\NewDocumentCommand \mrCellName { m } { \cs_if_exist_use:cF { mr@nbname@ #1 } {#1} }
+% the state of a cell (for its frame) and when it ran, empty before flowR answered
+\NewExpandableDocumentCommand \mrCellStateName { m m } { \cs_if_exist_use:c { mr@nbstate@ #1 @ #2 } }
+\NewExpandableDocumentCommand \mrCellRuns { m m } { \cs_if_exist_use:c { mr@nbruns@ #1 @ #2 } }
+\NewDocumentCommand \mrNotebookTop { m m m }
+  { \cs_gset:cpn { mr@nbtop@ #1 } { \mrNotebookVerdict {#2} {#3} } }
+\NewDocumentCommand \mrCellState { m m } { \cs_if_exist_use:cF { mr@nb@ #1 @ #2 } { \mr@r@pending } }
+\NewDocumentCommand \mrNotebookSummary { m } { \cs_if_exist_use:cF { mr@nbtop@ #1 } { \mr@r@pending } }
+% the color of a state, for its frame, badge and step of the runs: \mrCellStateColor{state}{when it has none}
+\cs_gset:cpn { mr@cellcolor@stale } { mrwarning }
+\cs_gset:cpn { mr@cellcolor@edited } { mrwarning }
+\cs_gset:cpn { mr@cellcolor@out~of~order } { mrwarning }
+\cs_gset:cpn { mr@cellcolor@repeated } { mrwarning }
+\cs_gset:cpn { mr@cellcolor@missing } { mrerror }
+\cs_gset:cpn { mr@cellcolor@not~top~to~bottom } { mrerror }
+\NewExpandableDocumentCommand \mrCellStateColor { m m } { \cs_if_exist_use:cF { mr@cellcolor@ #1 } {#2} }
+% how the states show, to redefine: #1 state, #2 what it reads of cells below, #3 why
+\definecolor{mrfine}{HTML}{40A02B}
+\NewDocumentCommand \mrCellBadge { m m }
+  { \textcolor{#1}{\sffamily\scriptsize\bfseries \, #2 \,} }
+\NewDocumentCommand \mrCellBadges { m m m }
+  {
+    \tl_if_blank:nF {#2} { \mrCellBadge { \mrCellStateColor { not~top~to~bottom } { } } { not~top~to~bottom } \, }
+    \str_case:nnF {#1}
+      {
+        { stale } { \mrCellBadge { \mrCellStateColor {#1} { } } {#1} }
+        { edited } { \mrCellBadge { \mrCellStateColor {#1} { } } {#1} }
+        { out~of~order } { \mrCellBadge { \mrCellStateColor {#1} { } } {#1} }
+        { repeated } { \mrCellBadge { \mrCellStateColor {#1} { } } {#1} }
+        { missing } { \mrCellBadge { \mrCellStateColor {#1} { } } { failed } }
+      }
+      { }
+  }
+\NewDocumentCommand \mrNotebookVerdict { m m }
+  {
+    \tl_if_blank:nTF {#1}
+      { runs~top~to~bottom }
+      { does~not~run~top~to~bottom~(#1) \tl_if_blank:nF {#2} { ,~runs~as~#2 } }
+  }
 
 % the key mrslice={criterion} dims every line flowR does not keep in the slice
 % for the criterion ('7@w': w in line 7; '7:3': line 7, column 3)
@@ -2785,4 +2892,18 @@
   \mrSource{\mr@r@file}%
   \edef\mr@t{\noexpand\mr@r@input{lMagicR}{\unexpanded\expandafter{\mr@r@fileopts}}{\mr@r@file}}\mr@t}
 \newwrite\mr@r@out
+
+% \begin{mrcell}{notebook}{cell} ... \end{mrcell}: a cell of a notebook (\mrNotebook) around its listing,
+% named in the margin with when it ran below the name, what its runs did in its corner, and framed by that
+\ifmr@notebooks
+\colorlet{mrcellframe}{black!25}
+\def\mr@cellframe#1{\mrCellStateColor{#1}{mrcellframe}}
+\def\mrcellgutter{9mm}
+\newtcolorbox{mrcell}[2]{enhanced,colback=black!2,colframe=\mr@cellframe{\mrCellStateName{#1}{#2}},
+  boxrule=.5pt,leftrule=1.6pt,arc=1.5pt,left=3pt,right=3pt,top=0pt,bottom=-1pt,
+  enlarge left by=\mrcellgutter,width=\linewidth-\mrcellgutter,before skip=6pt,after skip=4pt,
+  overlay={\node[anchor=north east,font=\footnotesize\sffamily,inner sep=0pt,align=right]
+      at ([xshift=-1.6mm,yshift=-3pt]frame.north west) {\mrCellName{#2}\\[-1pt]{\tiny\color{black!50}\mrCellRuns{#1}{#2}}};},
+  finish={\node[anchor=east,inner sep=0pt,fill=white] at ([xshift=-4pt]frame.north east) {\mrCellState{#1}{#2}};}}
+\fi
 \endinput

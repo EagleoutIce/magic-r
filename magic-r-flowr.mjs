@@ -1560,7 +1560,8 @@ export function graphText(name, nodes, edges) {
 
 export const LEGEND_NAMES = { cgmain: 'top level', cgfun: 'function', cgbuiltin: 'R fn', vdef: 'definition', fdef: 'function', use: 'use', value: 'value', fcall: 'call', entry: 'entry',
 	block: 'block', branch: 'condition', exit: 'exit', reads: 'reads', definedBy: 'defined by', calls: 'calls',
-	returns: 'returns', argument: 'argument', flow: 'flow', cond: 'branch (T, F)', back: 'loop', body: 'body', dead: 'unreachable', unreach: 'after a return', cgcall: 'calls', forces: 'forces' };
+	returns: 'returns', argument: 'argument', flow: 'flow', cond: 'branch (T, F)', back: 'loop', body: 'body', dead: 'unreachable', unreach: 'after a return', cgcall: 'calls', forces: 'forces',
+	nbstart: 'start', nbcell: 'cell', nbdone: 'all ran', nbstuck: 'stuck', then: 'then' };
 /**
  * Where the legend of a graph goes: \mrGraphLegendAt{x}{y} (its top left corner, cm) in a corner of the
  * graph that no node or edge crosses, else below the graph (no position). Its size is estimated from
@@ -1630,6 +1631,47 @@ export function dataflowGraph(name, answer, lines, opts = {}) {
 	const placed = layout(withLines(nodes, opts), edges, opts);
 	placed.files = opts.files?.map(f => f.name);
 	return graphText(name, placed, edges);
+}
+
+/** the cell graph of a notebook, a dataflow graph of what its cells read of each other, each cell framed */
+export function cellGraph(name, answer, lines, opts = {}) {
+	const graph = answer?.['cell-order']?.results?.[0]?.graph;
+	return graph ? dataflowGraph(name, { dataflow: { graph }, 'location-map': answer['location-map'] }, lines, opts) : undefined;
+}
+
+/**
+ * The orders the cells of a notebook run in as a tree: from the start, each order a path of the cells it runs, those
+ * sharing their first cells one branch. An order that runs all cells ends in a cell drawn as such, one that cannot
+ * ends in a leaf that says how many cells are left.
+ */
+export function cellOrderTree(name, answer, opts = {}) {
+	const res = answer?.['cell-order']?.results?.[0];
+	if(!res?.orders) {
+		return undefined;
+	}
+	const names = (opts.files ?? []).map(f => f.name), count = res.cells?.length ?? names.length;
+	const nodes = [{ id: 'run', kind: 'nbstart', label: ['run'], pos: -1 }], edges = [], known = new Set(['run']);
+	for(const order of res.orders) {
+		let parent = 'run';
+		order.forEach((cell, depth) => {
+			const id = `o${order.slice(0, depth + 1).join('-')}`;
+			if(!known.has(id)) {
+				known.add(id);
+				nodes.push({ id, kind: depth === count - 1 ? 'nbdone' : 'nbcell', label: [names[cell] ?? String(cell + 1)], pos: nodes.length });
+				edges.push({ from: parent, to: id, kind: 'then' });
+			}
+			parent = id;
+		});
+		if(order.length < count) {
+			nodes.push({ id: `${parent}-stuck`, kind: 'nbstuck', label: [`${count - order.length} left`], pos: nodes.length });
+			edges.push({ from: parent, to: `${parent}-stuck`, kind: 'then' });
+		}
+	}
+	if(res.more) {
+		nodes.push({ id: 'more', kind: 'nbstuck', label: ['more orders'], pos: nodes.length });
+		edges.push({ from: 'run', to: 'more', kind: 'then' });
+	}
+	return graphText(name, layout(nodes, edges, { ...opts, up: true }), edges);
 }
 
 /**
@@ -2317,8 +2359,54 @@ const REQUESTS = {
 	slice:          r => [{ type: 'static-slice', criteria: [].concat(r.criterion ?? []).map(c => String(c).trim()), noReconstruction: true }, { type: 'location-map' }],
 	query:          r => Array.isArray(r.query) ? r.query : [r.query],
 	lint:           r => [{ type: 'linter', ...Array.isArray(r.rules) && r.rules.length ? { rules: r.rules } : {} }],
-	arrows:         (r, flowr) => [dataflowQuery(flowr), { type: 'location-map' }]
+	arrows:         (r, flowr) => [dataflowQuery(flowr), { type: 'location-map' }],
+	// the listings of a notebook (block 'a,b,c') are its cells, the session the order they ran in
+	notebook:       r => [{ type: 'cell-order', cells: notebookCells(r), session: notebookSession(r), orders: 16 }],
+	// the cell graph is a dataflow graph (what the cells read of each other), drawn as one, each cell framed
+	'cell-graph':   r => [{ type: 'cell-order', cells: notebookCells(r), graph: true }, { type: 'location-map' }],
+	'cell-orders':  r => [{ type: 'cell-order', cells: notebookCells(r), orders: Number(r.limit) > 0 ? Number(r.limit) : 16 }]
 };
+
+/** the listings of a notebook request as the cells flowR asks for, by their lines */
+const notebookCells = r => (r.files ?? []).map(f => ({ from: f.from, to: f.to }));
+
+/** the cells a notebook request names in the order they ran ('a,b,a'), as indices of its cells */
+const notebookSession = r => String(r.session ?? '').split(',').map(x => (r.files ?? []).findIndex(f => f.name === x.trim())).filter(i => i >= 0);
+
+/**
+ * What the cell-order query of flowR says about the cells of a notebook: for each cell, what its run in the
+ * session means and why, whether it runs top to bottom, and when it ran (1-based places in the session),
+ * \mrNotebookCell{notebook}{cell}{state}{top}{why}{runs}; each run of the session, with the state of the
+ * cell if it was its last run, \mrNotebookRun{notebook}{cell}{state}; and for the notebook
+ * \mrNotebookTop{notebook}{cells that do not run top to bottom}{an order that runs}.
+ */
+export function notebookTexts(r, answer) {
+	const res = answer?.['cell-order']?.results?.[0];
+	if(!res) {
+		return [];
+	}
+	const names = (r.files ?? []).map(f => f.name);
+	const name = i => names[i] ?? String(i + 1);
+	const need = n => n.resource === 'package' ? `${n.name} (package)` : n.resource === 'state' || n.resource === 'file' ? `${n.resource} ${n.name}` : n.name;
+	const failing = new Map((res.failures ?? []).map(f => [f.cell, f.missing.filter(m => !m.soft)]).filter(([, m]) => m.length > 0));
+	const states = new Map((res.states ?? []).map(st => [st.cell, st]));
+	const why = st => {
+		switch(st?.state) {
+			case 'missing':      return `lacked ${st.missing.map(need).join(', ')}`;
+			case 'out of order': return `used ${need(st.below)} of ${st.below.providers.filter(p => p > st.cell).map(name).join(' or ')}`;
+			case 'stale':        return `${name(st.because)} changed or ran again`;
+			case 'repeated':     return `built on its own result, ran again after ${name(st.because)}`;
+			default:             return '';
+		}
+	};
+	const top = i => failing.has(i) ? `reads ${failing.get(i).map(need).join(', ')} of ${[...new Set(failing.get(i).flatMap(m => m.providers))].map(name).join(' or ')}` : '';
+	const order = (res.orders ?? []).find(o => o.length === names.length) ?? [];
+	const session = notebookSession(r);
+	const runs = i => session.flatMap((c, k) => c === i ? [k + 1] : []).join(',');
+	return [...names.map((n, i) => `\\mrNotebookCell{${r.name}}{${n}}{${states.get(i)?.state ?? ''}}{${texText(top(i))}}{${texText(why(states.get(i)))}}{${runs(i)}}`),
+		...session.map((c, k) => `\\mrNotebookRun{${r.name}}{${name(c)}}{${session.lastIndexOf(c) === k ? states.get(c)?.state ?? '' : ''}}`),
+		`\\mrNotebookTop{${r.name}}{${[...failing.keys()].map(name).join(',')}}{${failing.size > 0 ? order.map(name).join(',') : ''}}`];
+}
 
 /**
  * The arrows of a block: from the name each criterion points at to every definition it reads, or with
@@ -2821,6 +2909,9 @@ const ANSWERS = {
 	'control-flow': ({ r, lines }, a) => [controlFlowGraph(r.name, a, lines, graphOptions(r))],
 	arrows:         ({ r, lines, indent }, a) => arrowTexts(r.block, a, lines, r.criteria, r.all === true, r.calls ?? [], r.route === 'side' ? 'side' : 'auto', indent),
 	lint:           ({ r, lines }, a) => lintTexts(r.block, a, lines),
+	notebook:       ({ r }, a) => notebookTexts(r, a),
+	'cell-graph':   ({ r, lines }, a) => [cellGraph(r.name, a, lines, graphOptions(r))],
+	'cell-orders':  ({ r }, a) => [cellOrderTree(r.name, a, graphOptions(r))],
 	slice:          ({ r, lines, shown }, a) => {
 		const kept = sliceLines(a);
 		// the listing shows all of the code or just the slice, else its file is old: no slice, so
