@@ -1,0 +1,27 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+\g__mr_nbcells_o_int=\count...
+\g__mr_nbline_o_int=\count...
+LINK: https://stat.ethz.ch/R-manual/R-devel/library/base/html/print.html
+TARGET: mr.u.2@print.1
+TARGET: mr.l.2@1@print@1
+TARGET: mr.c.2@1@1
+INTERNAL: mr.3.total
+TARGET: mr.u.2@total.1
+TARGET: mr.l.2@1@total@1
+TARGET: mr.c.2@1@7
+TARGET: mr.3.total
+ARROW: nb-o 1:7 -> 2:1 group 1 (mr arrow, lane 0/1/1/1/1/15)
+TARGET: mr.u.3@total.1
+TARGET: mr.l.3@1@total@1
+TARGET: mr.c.3@1@1
+COPY: <-
+---- without the key, no arrows
+LINK: https://stat.ethz.ch/R-manual/R-devel/library/base/html/print.html
+TARGET: mr.u.4@print.1
+TARGET: mr.l.4@1@print@1
+TARGET: mr.c.4@1@1
+INTERNAL: mr.3.total
+TARGET: mr.u.4@total.1
+TARGET: mr.l.4@1@total@1
+TARGET: mr.c.4@1@7

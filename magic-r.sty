@@ -1481,6 +1481,7 @@
 \tl_new:N \l__mr_nbgraph_tl
 \tl_new:N \l__mr_nbtree_tl
 \bool_new:N \l__mr_nbcompact_bool
+\bool_new:N \l__mr_nbarrows_bool
 \keys_define:nn { magic-r / notebook }
   {
     session .tl_set:N = \l__mr_nbsession_tl ,
@@ -1488,6 +1489,8 @@
     title   .tl_set:N = \l__mr_nbtitle_tl ,
     compact .bool_set:N = \l__mr_nbcompact_bool ,
     compact .default:n = true ,
+    arrows  .bool_set:N = \l__mr_nbarrows_bool ,
+    arrows  .default:n = true ,
     numbers .choices:nn = { none , cell , continue , file } { \tl_set_eq:NN \l__mr_nbnumbers_tl \l_keys_choice_tl } ,
     play    .choices:nn = { notebook , cells , none } { \tl_set_eq:NN \l__mr_nbplay_tl \l_keys_choice_tl } ,
     style   .choices:nn = { rmd , qmd , ipynb } { \tl_set_eq:NN \l__mr_nbstyle_tl \l_keys_choice_tl } ,
@@ -1519,6 +1522,7 @@
       {
         , ~ "session":" \tl_to_str:V \l__mr_nbsession_tl "
         \str_if_eq:VnT \l__mr_nbplay_tl { notebook } { , ~ "play":" \l__mr_nbstyle_tl " }
+        \bool_if:NT \l__mr_nbarrows_bool { , ~ "arrows": true }
       }
     \group_end:
   }
@@ -1550,6 +1554,11 @@
         { file } { \tl_if_empty:NF \g__mr_cellline_tl { \exp_args:Ne \lstset { firstnumber = \g__mr_cellline_tl } } }
       }
     \tl_gclear:N \g__mr_cellline_tl
+    \bool_lazy_and:nnT { \l__mr_nbarrows_bool } { \cs_if_exist_p:c { mr@nbstart@ #1 @ #2 } }
+      {
+        \tl_set:Nn \mr@nbaid { nb- #1 }
+        \tl_set:Ne \mr@nbaoff { \int_eval:n { \use:c { mr@nbstart@ #1 @ #2 } - 1 } }
+      }
     \str_if_eq:VnF \l__mr_nbplay_tl { cells } { \lstset { mrplayground = false } }
     \bool_if:NT \l__mr_nbcompact_bool
       { \lstset { everydisplay = { \def \lst@aboveskip { \mrcellcompactskip } \let \lst@belowskip \lst@aboveskip } } }
@@ -1564,6 +1573,12 @@
       { \str_if_eq:VnTF \l__mr_nbnumbers_tl { none } { 0pt } { \mrcellnumberwidth } }
   }
 \dim_new:N \mr@gutter
+% the arrows of a notebook (key arrows) are those of one listing 'nb-<notebook>' of all its cells, each
+% starting at its line there (\mrNotebookCellStart from the script)
+\tl_new:N \mr@nbaid
+\tl_new:N \mr@aid
+\tl_new:N \mr@nbaoff
+\NewDocumentCommand \mrNotebookCellStart { m m m } { \cs_gset:cpn { mr@nbstart@ #1 @ #2 } {#3} }
 % the style of the listings (xlistings) sets their numbers, so a cell takes them away after it
 \legacy_if_gset_false:n { mr@nonumbers }
 \lst@AddToHook { Init } { \legacy_if:nT { mr@nonumbers } { \cs_set_eq:NN \lst@PlaceNumber \prg_do_nothing: } }
@@ -1576,7 +1591,8 @@
   {
     \exp_args:Ne \__mr_cell_begin:nn {#1} {#2}
     \mr@cellsetcorner
-    \bool_if:NTF \l__mr_nbcompact_bool { \begin { tcolorbox } [ mr~cell~compact ] } { \begin { tcolorbox } [ mr~cell ] }
+    \use:e { \exp_not:N \begin { tcolorbox } [ mr~cell \bool_if:NT \l__mr_nbcompact_bool { ~compact }
+      \tl_if_empty:NF \mr@nbaid { , mr~cell~arrows } ] }
   }
   { \end { tcolorbox } \__mr_cell_end:n { \mr@nbname } }
 % \begin{mrnotebook}[keys]{name} cells \end{mrnotebook}: a notebook in a box with a title, whether it runs
@@ -1600,7 +1616,8 @@
       }
     \use:e
       {
-        \exp_not:N \begin { tcolorbox } [ mr~notebook \l_tmpa_tl , title = \exp_not:V \l__mr_nbtitle_tl
+        \exp_not:N \begin { tcolorbox } [ mr~notebook \l_tmpa_tl
+          \bool_if:NT \l__mr_nbarrows_bool { , mr~notebook~arrows } , title = \exp_not:V \l__mr_nbtitle_tl
           \box_if_empty:NF \l__mr_nbright_box { , righthand~width = \dim_use:N \box_wd:N \l__mr_nbright_box } ]
       }
   }
@@ -1981,8 +1998,12 @@
 \lst@AddToHook { Init }
   {
     \legacy_if_gset_false:n { mr@ainter }
+    \tl_if_empty:NTF \mr@nbaid
+      { \cs_set:Npe \mr@aid { \int_use:N \mr@lstid } \cs_set:Npn \mr@aoff { 0 } }
+      { \cs_set_eq:NN \mr@aid \mr@nbaid \cs_set_eq:NN \mr@aoff \mr@nbaoff }
     \legacy_if:nT { mr@active }
       {
+        \tl_if_empty:NF \mr@nbaid { \tl_set:Nn \l__mr_inter_tl { false } }
         \__mr_flag:Nnn \l__mr_inter_tl { mr@interall } { mr@ainter }
         \legacy_if:nT { mr@ainter } { \tl_if_empty:NT \mr@locallinkskey { \legacy_if_set_false:n { mr@locallinks } } }
         \legacy_if:nT { mr@ainter }
@@ -2251,44 +2272,44 @@
 \cs_new:Npn \mr@acolorof #1 { mrarrow \int_eval:n { \int_mod:nn { #1 - 1 } { 5 } + 1 } }
 \ExplSyntaxOff
 \newbox\mr@abox
-\def\mr@arrowcheck{\edef\mr@akey{\the\numexpr\mr@line+1\relax-\the\mr@col}%
-  \ifcsname mr@apt@\the\mr@lstid @\mr@akey\endcsname\ifdefined\tikz
-    \edef\mr@anode{mr-a-\the\mr@lstid-\mr@akey}%
-    \edef\mr@acolor{\mr@acolorof{\csname mr@apt@\the\mr@lstid @\mr@akey\endcsname}}%
+\def\mr@arrowcheck{\edef\mr@akey{\the\numexpr\mr@line+1+\mr@aoff\relax-\the\mr@col}%
+  \ifcsname mr@apt@\mr@aid @\mr@akey\endcsname\ifdefined\tikz
+    \edef\mr@anode{mr-a-\mr@aid-\mr@akey}%
+    \edef\mr@acolor{\mr@acolorof{\csname mr@apt@\mr@aid @\mr@akey\endcsname}}%
     \let\mr@astyle\lst@thestyle\let\lst@thestyle\mr@arrowmark\fi\fi}
-\lst@AddToHook{Output}{\ifmr@active\ifcsname mr@arrows@\the\mr@lstid\endcsname\mr@arrowcheck\fi\fi}
+\lst@AddToHook{Output}{\ifmr@active\ifcsname mr@arrows@\mr@aid\endcsname\mr@arrowcheck\fi\fi}
 % the names of the criteria are darker than the other names of the arrows; in an interactive
 % listing a name has no band of its own but shows or hides its group on a click
 \def\mr@arrowmark#1{\setbox\mr@abox\hbox{\begingroup\mr@astyle{#1}\endgroup}%
-  \ifcsname mr@asrc@\the\mr@lstid @\mr@akey\endcsname\def\mr@t{38}\else\def\mr@t{20}\fi
+  \ifcsname mr@asrc@\mr@aid @\mr@akey\endcsname\def\mr@t{38}\else\def\mr@t{20}\fi
   \ifmr@ainter
-    \ifcsname mr@agname@\the\mr@lstid @\mr@akey\endcsname\else
-      \csxdef{mr@agname@\the\mr@lstid @\mr@akey}{\mr@token\space(\the\numexpr\mr@line+1)}%
-      \mr@write{\string\mr@agsave{\the\mr@lstid}{\mr@akey}{\csname mr@agname@\the\mr@lstid @\mr@akey\endcsname}}\fi
+    \ifcsname mr@agname@\mr@aid @\mr@akey\endcsname\else
+      \csxdef{mr@agname@\mr@aid @\mr@akey}{\mr@token\space(\the\numexpr\mr@line+1+\mr@aoff)}%
+      \mr@write{\string\mr@agsave{\mr@aid}{\mr@akey}{\csname mr@agname@\mr@aid @\mr@akey\endcsname}}\fi
     \toggleocgs{\mr@anode}{\tikz[remember picture,baseline=(\mr@anode.base)]\node[mr arrow token](\mr@anode){\box\mr@abox};}%
   \else
     \tikz[remember picture,baseline=(\mr@anode.base)]\node[mr arrow token,fill=\mr@acolor!\mr@t](\mr@anode){\box\mr@abox};%
   \fi
-  \mr@ixnext{mr@aseen@\the\mr@lstid}\global\expandafter\let\csname mr@aseen@\the\mr@lstid\endcsname\mr@ix
-  \ifnum\csname mr@aseen@\the\mr@lstid\endcsname=\csname mr@apts@\the\mr@lstid\endcsname\relax\mr@adraw\fi}
+  \mr@ixnext{mr@aseen@\mr@aid}\global\expandafter\let\csname mr@aseen@\mr@aid\endcsname\mr@ix
+  \ifnum\csname mr@aseen@\mr@aid\endcsname=\csname mr@apts@\mr@aid\endcsname\relax\mr@adraw\fi}
 % all arrows of a listing in one picture, or the group of each name in an optional content group of
 % its own, shown at first for the names of the criteria
 % the width of a character of the code (TikZ has no font in its pictures), for the lanes of calls
 \def\mr@adraw{\setbox\mr@abox\hbox{0}\global\mr@acharwd\wd\mr@abox\ifmr@ainter
-    \expandafter\expandafter\expandafter\mr@adrawgroups\csname mr@agroups@\the\mr@lstid\endcsname\relax
-  \else\tikz[remember picture,overlay]{\csname mr@arrows@\the\mr@lstid\endcsname}\fi}
+    \expandafter\expandafter\expandafter\mr@adrawgroups\csname mr@agroups@\mr@aid\endcsname\relax
+  \else\tikz[remember picture,overlay]{\csname mr@arrows@\mr@aid\endcsname}\fi}
 \def\mr@adrawgroups#1{\ifx\relax#1\else
-  \begin{ocg}{\csname mr@agname@\the\mr@lstid @#1\endcsname}{mr-a-\the\mr@lstid-#1}%
-    {\ifcsname mr@asrc@\the\mr@lstid @#1\endcsname 1\else 0\fi}%
-  \tikz[remember picture,overlay]{\mr@aband{mr-a-\the\mr@lstid-#1}{\csname mr@apt@\the\mr@lstid @#1\endcsname}{38}%
-    \csname mr@agroup@\the\mr@lstid @#1\endcsname}%
+  \begin{ocg}{\csname mr@agname@\mr@aid @#1\endcsname}{mr-a-\mr@aid-#1}%
+    {\ifcsname mr@asrc@\mr@aid @#1\endcsname 1\else 0\fi}%
+  \tikz[remember picture,overlay]{\mr@aband{mr-a-\mr@aid-#1}{\csname mr@apt@\mr@aid @#1\endcsname}{38}%
+    \csname mr@agroup@\mr@aid @#1\endcsname}%
   \end{ocg}%
   \expandafter\mr@adrawgroups\fi}
 % the band of a name (node #1, variable #2, shade #3) of a shown group: it lies over the name,
 % multiplied with it as if behind it
 \def\mr@aband#1#2#3{\fill[\mr@acolorof{#2}!#3,blend mode=multiply,rounded corners=1pt](#1.south west)rectangle(#1.north east);}
 % a listing with arrows stays on one page: no line lets a page break follow it
-\lst@AddToHook{EveryPar}{\ifmr@active\ifcsname mr@arrows@\the\mr@lstid\endcsname\vadjust{\nobreak}\fi\fi}
+\lst@AddToHook{EveryPar}{\ifmr@active\ifcsname mr@arrows@\mr@aid\endcsname\vadjust{\nobreak}\fi\fi}
 % a listing breaks across pages or columns only with at least \mrKeepLines lines on each side (the number
 % of lines of a listing is from the last run), so no line of it stands alone
 \def\mrKeepLines{2}
@@ -2302,18 +2323,18 @@
 \lst@AddToHook{Init}{\global\let\mr@shown\z@}
 \lst@AddToHook{EveryPar}{\xdef\mr@shown{\the\numexpr\mr@line+1}}
 \lst@AddToHook{DeInit}{\ifmr@active\ifnum\mr@shown>\z@\mr@write{\string\mr@lstlines{\the\mr@lstid}{\mr@shown}}\fi\fi}
-% where the code of the first line starts: the lane of the arrows is left of it
-\lst@AddToHook{EveryPar}{\ifmr@active\ifnum\mr@line=\z@\ifcsname mr@arrows@\the\mr@lstid\endcsname\ifdefined\tikz
-  \tikz[remember picture,overlay]\coordinate(mr-a-\the\mr@lstid-o);\mr@apredefine\fi\fi\fi\fi}
+% where the code of the first line starts: the lane of the arrows is left of it (in a notebook left of its text)
+\lst@AddToHook{EveryPar}{\ifmr@active\ifnum\mr@line=\z@\ifcsname mr@arrows@\mr@aid\endcsname\ifdefined\tikz
+  \ifx\mr@nbaid\@empty\tikz[remember picture,overlay]\coordinate(mr-a-\mr@aid-o);\fi\mr@apredefine\fi\fi\fi\fi}
 % an interactive listing defines the optional content groups of its names before the first one
 % toggles them (their arrows only come with the last name); a group is named after its name in the
 % last run (aux file), else after its place
 \def\mr@agsave#1#2#3{\csgdef{mr@agsaved@#1@#2}{#3}}
-\def\mr@apredefine{\ifmr@ainter\ifcsname mr@agroups@\the\mr@lstid\endcsname
-  \expandafter\expandafter\expandafter\mr@apredef\csname mr@agroups@\the\mr@lstid\endcsname\relax\fi\fi}
+\def\mr@apredefine{\ifmr@ainter\ifcsname mr@agroups@\mr@aid\endcsname
+  \expandafter\expandafter\expandafter\mr@apredef\csname mr@agroups@\mr@aid\endcsname\relax\fi\fi}
 \def\mr@apredef#1{\ifx\relax#1\else
-  \begin{ocg}{\ifcsname mr@agsaved@\the\mr@lstid @#1\endcsname\csname mr@agsaved@\the\mr@lstid @#1\endcsname\else#1\fi}%
-    {mr-a-\the\mr@lstid-#1}{\ifcsname mr@asrc@\the\mr@lstid @#1\endcsname 1\else 0\fi}\end{ocg}%
+  \begin{ocg}{\ifcsname mr@agsaved@\mr@aid @#1\endcsname\csname mr@agsaved@\mr@aid @#1\endcsname\else#1\fi}%
+    {mr-a-\mr@aid-#1}{\ifcsname mr@asrc@\mr@aid @#1\endcsname 1\else 0\fi}\end{ocg}%
   \expandafter\mr@apredef\fi}
 % an arrow (#1 its style) from a use (#2 line, #3 column) to its definition (#4, #5) of group #6:
 % below the line of the use (track #7), left in its lane (#9) beside the code, and below the line of
@@ -2329,7 +2350,7 @@
 \newdimen\mr@acharwd
 \def\mr@lanesplit#1/#2/#3/#4/#5/#6/#7\@nil{\def\mr@alane{#1}\def\mr@aei{#2}\def\mr@aen{#3}\def\mr@asi{#4}%
   \def\mr@asn{#5}\def\mr@arc{#6}}
-\def\mr@arrow#1#2#3#4#5#6#7#8#9{\edef\mr@t{mr-a-\the\mr@lstid}\mr@lanesplit#9/1/1/1/1/0/\@nil
+\def\mr@arrow#1#2#3#4#5#6#7#8#9{\edef\mr@t{mr-a-\mr@aid}\mr@lanesplit#9/1/1/1/1/0/\@nil
   \draw[#1,draw=\mr@acolorof{#6}]let\p1=(\mr@t-#2-#3.base),\p2=(\mr@t-#4-#5.base),\p3=(\mr@t-o),
     \p4=(\mr@t-#2-#3.south west),\p5=(\mr@t-#4-#5.south west),\p6=(\mr@t-#2-#3.north west),
     \p7=(\mr@t-#2-#3.south east),\p8=(\mr@t-#4-#5.south east),
@@ -2345,7 +2366,7 @@
 \definecolor{mrarrow1}{HTML}{1E66F5}\definecolor{mrarrow2}{HTML}{DF8E1D}\definecolor{mrarrow3}{HTML}{40A02B}
 \definecolor{mrarrow4}{HTML}{8839EF}\definecolor{mrarrow5}{HTML}{D20F39}
 \ifmr@graphs\tikzset{mr arrow token/.style={inner sep=0pt,outer sep=0pt,rounded corners=1pt},
-  mr arrow/.style={->,>={Kite[length=2.6pt,width=2.2pt]},line width=.5pt,rounded corners=.8pt,opacity=.9},
+  mr arrow/.style={->,>={Kite[length=2.6pt,width=2.2pt]},line width=.5pt,rounded corners=.8pt,opacity=.9,shorten >=-.4pt},
   mr call arrow/.style={mr arrow}}\fi
 
 % Indices (key mrindex, option index): every symbol of a listing gets a subscript, in the style of
@@ -3206,6 +3227,8 @@
     fonttitle=\sffamily\bfseries\small,boxrule=.5pt,arc=2pt,left=2pt,right=4pt,top=5pt,bottom=4pt,
     lefthand ratio=.62,sidebyside gap=8pt,segmentation style={draw=none}},
   mr notebook right/.style={sidebyside,sidebyside align=top seam},
+  mr notebook arrows/.style={left=8pt},
+  mr cell arrows/.style={remember,underlay={\coordinate(mr-a-\mr@nbaid-o) at ([xshift=-\mr@gutter]frame.west);}},
   mr notebook top/.style={before upper={\mr@nbgraphs{top}\medskip}},
   mr notebook bottom/.style={after upper={\par\medskip\mr@nbgraphs{bottom}}}}
 \fi

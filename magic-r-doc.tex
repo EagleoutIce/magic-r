@@ -855,7 +855,8 @@ The keys, also for all notebooks with \cmd{mrNotebookSetup}\TT{\{keys\}} or the 
   (the default of \cmd{mrNotebookFile}), \TT{none} not at all. \key{compact} draws tighter cells.
 \item \key{graph}\TT{=bottom} (with the option \TT{graphs}, else \TT{none}) puts the cell graph below the cells,
   \TT{right} or \TT{top} puts it there, and \key{tree} does the same for the order tree. Two at one place sit side by side,
-  and at the right they shrink to the height of the cells.
+  and at the right they shrink to the height of the cells. \key[flowr]{arrows} draws an arrow from each name a cell
+  reads to where another cell defines it, over the code as \key{mrarrows} does (\cref{sec:arrows}).
 \item \key[flowr]{play}\TT{=notebook} gives the box a button into flowR's playground, \TT{cells} gives one to each cell,
   and \TT{none} leaves it out. \key[flowr]{style}\TT{=rmd|qmd|ipynb} is the file it opens.
 \end{description}
@@ -911,9 +912,9 @@ The header shows a cross (a check mark where a notebook runs top to bottom) and 
 besides its badge for what the session did to it (here \TT{out of order}).
 \begin{latex}
 \begin{mrnotebook}[title=Order,session={make,show},
-    compact,numbers=none,graph=none,tree=right]{order}
+    compact,numbers=none,graph=none,tree=right,arrows]{order}
 \end{latex}
-\begin{mrnotebook}[title=Order,session={make,show},compact,numbers=none,graph=none,tree=right]{order}
+\begin{mrnotebook}[title=Order,session={make,show},compact,numbers=none,graph=none,tree=right,arrows]{order}
 \begin{mrcell}{show}
 \begin{mr}
 print(total)
@@ -959,10 +960,11 @@ print(z * y)
 
 \subsubsection*{Notebook files}
 The title is the \TT{title:} of the front matter or the first heading, and the numbers are the lines of the file.
+The key \key{arrows} draws an arrow from each name a cell reads to where another cell defines it.
 \begin{latex}
-\mrNotebookFile[style=qmd]{scores}{examples/notebook.Rmd}
+\mrNotebookFile[style=qmd,arrows,graph=none]{scores}{examples/notebook.Rmd}
 \end{latex}
-\mrNotebookFile[style=qmd]{scores}{examples/notebook.Rmd}
+\mrNotebookFile[style=qmd,arrows,graph=none]{scores}{examples/notebook.Rmd}
 \noindent\begin{minipage}{\linewidth}
 A Jupyter notebook brings its session along, the order of its execution counts. Here \TT{cell2} ran first and failed.
 \begin{latex}

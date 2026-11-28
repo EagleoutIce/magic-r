@@ -2670,7 +2670,34 @@ export function arrowTexts(block, answer, lines, criteria = [], all = false, cal
 		: arrowTracks(arrows, shown, route)).map(a => Object.assign(a, { cu: a.cu - ind(a.lu), cd: a.cd - ind(a.ld) }));
 	// the last argument: the lane, where the arrow ends and starts among those of its names, and the
 	// column of the lanes right of the code ('lane/i/n/i/n/column')
-	return [...placed.map(a => `\\mrFlow${a.call ? 'Call' : ''}Arrow{${block}}{${a.lu}}{${a.cu}}{${a.ld}}{${a.cd}}{${a.g}}{${a.ut}}{${a.dt}}{${a.lane}/${a.ei}/${a.en}/${a.si}/${a.sn}/${a.rc}}`), ...marks];
+	return [...arrowLines(block, placed), ...marks];
+}
+
+/** the placed arrows of a block (arrowTracks) for TeX */
+const arrowLines = (block, placed) => placed.map(a => `\\mrFlow${a.call ? 'Call' : ''}Arrow{${block}}{${a.lu}}{${a.cu}}{${a.ld}}{${a.cd}}{${a.g}}{${a.ut}}{${a.dt}}{${a.lane}/${a.ei}/${a.en}/${a.si}/${a.sn}/${a.rc}}`);
+
+/**
+ * The arrows of a notebook (key arrows): from each name a cell reads to where another cell binds it, by the
+ * cell facts of flowR's cell-order query, in the lines of all cells one after another (block 'nb-<notebook>'),
+ * beside the code, as the text between the cells is in the way over the top.
+ * \mrNotebookCellStart{notebook}{cell}{line} tells where each cell starts in them.
+ */
+export function notebookArrows(r, res, lines) {
+	const cells = res?.cells ?? [], groups = new Map(), arrows = [];
+	const group = name => groups.get(name) ?? groups.set(name, groups.size + 1).get(name);
+	cells.forEach((c, i) => {
+		for(const n of c.needs ?? []) {
+			for(const p of n.soft || !n.range ? [] : n.providers.filter(p => p !== i)) {
+				const bind = (cells[p]?.effects ?? []).findLast(e => e.binds?.name === n.name && e.range);
+				if(bind) {
+					const [lu, cu, , eu] = n.range, [ld, cd, , ed] = bind.range;
+					arrows.push({ lu, cu, nu: eu - cu + 1, ld, cd, nd: ed - cd + 1, g: group(n.name), call: false });
+				}
+			}
+		}
+	});
+	return [...(r.files ?? []).map(f => `\\mrNotebookCellStart{${r.name}}{${f.name}}{${f.from}}`),
+		...arrowLines(`nb-${r.name}`, arrowTracks(arrows, lines, 'side'))];
 }
 
 /**
@@ -3082,7 +3109,7 @@ const ANSWERS = {
 	'control-flow': ({ r, lines }, a) => [controlFlowGraph(r.name, a, lines, graphOptions(r))],
 	arrows:         ({ r, lines, indent }, a) => arrowTexts(r.block, a, lines, r.criteria, r.all === true, r.calls ?? [], r.route === 'side' ? 'side' : 'auto', indent),
 	lint:           ({ r, lines }, a) => lintTexts(r.block, a, lines),
-	notebook:       ({ r }, a) => notebookTexts(r, a),
+	notebook:       ({ r, lines }, a) => [...notebookTexts(r, a), ...r.arrows ? notebookArrows(r, a?.['cell-order']?.results?.[0], lines) : []],
 	'cell-graph':   ({ r, lines }, a) => [cellGraph(r.name, a, lines, graphOptions(r))],
 	'cell-orders':  ({ r }, a) => [cellOrderTree(r.name, a, graphOptions(r))],
 	slice:          ({ r, lines, shown }, a) => {

@@ -1,0 +1,38 @@
+% The arrows of a notebook (key arrows): the names of all of its cells are nodes of one listing
+% 'nb-<notebook>', each cell starting at its line there, and the last name draws the arrows, here from
+% a read in the first cell to the definition in the cell below it.
+\input{regression-test}
+\documentclass{article}
+\usepackage[database=testlinks,graphs,notebooks]{magic-r}
+\usepackage{mrtest}
+\mrFlowrRun{never}
+\begin{document}
+\WarmUp
+\makeatletter
+\let\mrtest@arrow\mr@arrow
+\def\mr@arrow#1#2#3#4#5#6#7#8#9{\typeout{ARROW: \mr@aid\space #2:#3 -> #4:#5 group #6 (#1, lane #9)}\mrtest@arrow{#1}{#2}{#3}{#4}{#5}{#6}{#7}{#8}{#9}}
+\makeatother
+\START
+\setbox0\vbox{%
+\begin{mrnotebook}[arrows,compact]{o}
+\begin{mrcell}{show}
+\begin{mr}
+print(total)
+\end{mr}
+\end{mrcell}
+\begin{mrcell}{make}
+\begin{mr}
+total <- 1
+\end{mr}
+\end{mrcell}
+\end{mrnotebook}
+\TYPE{---- without the key, no arrows}
+\begin{mrnotebook}[compact]{o}
+\begin{mrcell}{show}
+\begin{mr}
+print(total)
+\end{mr}
+\end{mrcell}
+\end{mrnotebook}
+}
+\END

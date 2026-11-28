@@ -459,6 +459,14 @@ test('the linter marks the columns of its findings, backtick names link at their
 		'\\mrNotebookRun{run}{C1}{up to date}', '\\mrNotebookRun{run}{C3}{}', '\\mrNotebookRun{run}{C2}{up to date}', '\\mrNotebookRun{run}{C4}{stale}', '\\mrNotebookRun{run}{C3}{out of order}',
 		'\\mrNotebookTop{run}{C2}{C1,C3,C2,C4}'
 	]);
+	// the arrows of a notebook: from the read of a cell to where another cell binds the name, beside the code
+	const facts = { cells: [
+		{ needs: [{ name: 'total', range: [1, 7, 1, 11], providers: [1] }, { name: 'n', range: [1, 13, 1, 13], providers: [0], soft: true }], effects: [] },
+		{ needs: [], effects: [{ binds: { name: 'total' }, range: [2, 1, 2, 5] }] }
+	] };
+	assert.deepEqual(m.notebookArrows({ name: 'o', files: [{ name: 'show', from: 1 }, { name: 'make', from: 2 }] }, facts, ['print(total, n)', 'total <- 1']), [
+		'\\mrNotebookCellStart{o}{show}{1}', '\\mrNotebookCellStart{o}{make}{2}', '\\mrFlowArrow{nb-o}{1}{7}{2}{1}{1}{0}{0}{0/1/1/1/1/15}'
+	]);
 	const unit = {
 		answer: {
 			dataflow: { graph: { vertexInformation: [[0, { tag: 'vdef' }], [1, { tag: 'use' }]], edgeInformation: [[1, [[0, { types: 1 }]]]] } },
