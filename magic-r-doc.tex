@@ -29,7 +29,7 @@
 \ExplSyntaxOff
 \indexsetup{noclearpage}
 
-\usepackage[eval,graphs,playground,interactive,symbols,xlistings={style={plain number}}]{magic-r}
+\usepackage[eval,graphs,notebooks,playground,interactive,symbols,xlistings={style={plain number}}]{magic-r}
 \definecolor{mrplay}{HTML}{4A7FB5}\mrPlayStyle{filled}
 \LoadLanguages{latex,bash}
 % a calm palette (after Catppuccin Latte) through the colors of xlistings
@@ -188,14 +188,14 @@
 
 % badges: what a feature needs
 \colorlet{badge-plain}{latte-green}\colorlet{badge-flowr}{plum}\colorlet{badge-r}{latte-blue}
-\colorlet{badge-backend}{latte-text}
+\colorlet{badge-be-node}{latte-green}\colorlet{badge-be-docker}{latte-peach}\colorlet{badge-be-r}{badge-r}\colorlet{badge-be-web}{latte-subtle}
 \newcommand\badge[2]{\tikz[baseline=(b.base)]\node[fill=badge-#1!13,text=badge-#1!85!black,rounded corners=1.6pt,
   inner xsep=2.5pt,inner ysep=1.2pt,font=\sffamily\scriptsize\bfseries](b){\strut#2};}
 \newcommand\needsnothing{\badge{plain}{always}}
 \newcommand\needsflowr{\badge{flowr}{flowR}}
 \newcommand\needsr{\badge{r}{R}}
 \let\needsplain\needsnothing
-\newcommand\backend[1]{\badge{backend}{#1}}
+\newcommand\backend[1]{\badge{be-#1}{#1}}
 \newcommand\backends[1]{\foreach\b in{#1}{\backend{\b}\,}\unskip}
 
 \setkomafont{disposition}{\rmfamily\bfseries}
@@ -324,7 +324,7 @@ A copy of the package in a folder of the project needs no change of \TT{TEXINPUT
 \item \option{database}{magic-r-links} the file of the database (without \TT{.cfg}).
 \item \option[flowr]{flowr}{auto} when flowR runs: \TT{auto} with unrestricted shell escape, \TT{always},
   \TT{never} (it prints the command to run by hand), or \TT{off}, which also stops writing the code.
-\item \option[flowr]{flowr-backend}{} the backend of flowR to use, e.g.\ \TT{node} or \TT{docker}
+\item \option[flowr]{flowr-backend}{} the backend of flowR to use, e.g.\ \backend{node} or \backend{docker}
   (\cref{sec:backends}). By default the first one that works.
 \item \option[flowr]{flowr-engine}{lax} how flowR parses: \TT{lax} is tree-sitter with its lax parser,
   which reads code with syntax errors, so a fragment in one listing does not hide the others.
@@ -500,7 +500,7 @@ y <- |warn|sapply(x, mean)|warn| + |err|undefined_thing|err|
 
 \section{Analyzing with flowR}\label{sec:flowr}
 \needsflowr{} \pkg{magic-r} writes the code of all listings to \TT{\textbackslash jobname.mr.R}. If
-it changed, the script \TT{magic-r-flowr.mjs} (needs \TT{node}) asks flowR at the end of the run and
+it changed, the script \TT{magic-r-flowr.mjs} (needs \backend{node}) asks flowR at the end of the run and
 writes the answer to \TT{\textbackslash jobname.mr.cfg} for the next run. If flowR cannot run, a
 warning says why and \cref{sec:plain} still applies. The key \key[flowr]{mrcapture}\TT{=false} keeps a listing from flowR.
 
@@ -659,6 +659,8 @@ for (v in c(1, 4, 9))
 count <- count + 1
 print(total)
 \end{mrdemo}
+These arrows answer where a value comes from: each one runs from a use to the definitions that
+may have produced the value it reads. The next key answers a different question, which function a call runs.
 
 The key \key[flowr]{mrcallsarrows}\TT{=\{criteria\}} draws the calls. Where they
 cannot go over the top, they run along a lane right of the code, apart from the dataflow at the left,
@@ -675,6 +677,9 @@ total <- add(square(3), square(4))
 twice <- function(v) add(v, v)
 twice(total)
 \end{mrdemo}
+Use \TT{mrarrows} for a point you make about one value and \TT{mrcallsarrows} when a reader has to find
+a function. Both are fixed once the page is printed. When readers should choose what to follow, make the
+listing interactive.
 
 With the option \TT{interactive} (it loads \pkg{ocgx2}), the key \key[flowr]{mrinteractive} makes
 every name of a listing a switch for its arrows, as optional content of the PDF: a click on a use
@@ -695,7 +700,11 @@ print(total)
 
 
 \subsection{Drawing Dataflow and Control Flow Graphs}\label{sec:graphs}
-\backends{node,docker,r} With the option \TT{graphs}, \cmd[flowr]{mrDataflowGraph}\TT{[keys]\{label\}}
+\backends{node,docker,r} Arrows annotate the code where it stands. A graph leaves the code out and draws the structure
+flowR sees, which helps when there are too many arrows to read or when the point is the analysis itself.
+Pick the graph by the question: the dataflow graph for what reads what, the control flow graph for which
+statement can run after which, and the call graph for which function calls which.
+With the option \TT{graphs}, \cmd[flowr]{mrDataflowGraph}\TT{[keys]\{label\}}
 draws the dataflow graph of the listing with the key \key{mrname}\TT{=label},
 \cmd[flowr]{mrControlFlowGraph}\TT{[keys]\{label\}} its control flow graph in basic blocks, and
 \cmd[flowr]{mrCallGraph}\TT{[keys]\{label\}} its call graph: which function calls which, from the top level
@@ -718,6 +727,7 @@ itself (\cmd[flowr]{mrGraphBuiltin}). As in flowR's mermaid graphs, definitions 
 stadiums, values hexagons, and calls have bars at their sides. In the control flow graph, the entry
 and the exits are stadiums and conditions hexagons. TikZ styles such as \TT{mr node}, \TT{mr vdef},
 \TT{mr fcall}, or \TT{mr reads} change the look.
+The listing below has a loop and a condition, so both the data and the branches are worth a look.
 \begin{mrdemo}[mrname=loop]
 total <- 0
 for (v in c(1, 4, 9)) {
@@ -737,8 +747,13 @@ print(total)
 \end{center}
 \caption{The dataflow graph and the control flow graph of the listing \TT{loop}.}\label{fig:graphs}
 \end{figure}
+The left graph shows that \TT{total} read in the loop comes from the first assignment or from the
+previous round, and that \TT{print} sees the result. The right graph shows why: the condition may skip
+the update, and the loop may run zero times. Turn on \TT{legend} the first time a reader meets a graph and
+\TT{lines} when the text refers to line numbers.
 
-A listing with functions has a call graph:
+Neither graph shows which function calls which. A listing with functions has a call graph for that,
+from the top level down to the functions of R. The \TT{function} key narrows it to what one function calls:
 \begin{mrdemo}[mrname=calls]
 scale <- function(x) (x - mean(x)) / sd(x)
 score <- function(df) scale(df$value) * 10
@@ -755,8 +770,10 @@ The \mrDataflowGraph[mermaid=dataflow graph]{calls} and the
 \end{center}
 The \mrDataflowGraph[mermaid=dataflow graph]{calls} and the \mrCallGraph[mermaid=call graph]{calls} of flowR.
 
-Several listings, separated by commas, form one program, as files of a project do. Their
-dataflow graph frames the vertices of each listing:
+The \TT{mermaid} key replaces a graph by a link to flowR's own drawing, which suits slides and
+pages where the graph would be too large. For a program split over listings, give all labels separated by
+commas. They form one program, as files of a project do, and the dataflow graph frames the vertices of
+each listing, which shows what crosses from one file into another:
 \begin{mrdemo}[mrname=helpers]
 scale <- function(x) (x - mean(x)) / sd(x)
 \end{mrdemo}
@@ -819,10 +836,90 @@ Before flowR has answered, queries, graphs, and values show \textbf{??}.
 they ran in. flowR's \href{https://github.com/flowr-analysis/flowr/wiki/Query-API}{cell-order query} then tells
 for each cell whether it runs top to bottom and what the session did to it: \cmd[flowr]{mrCellState}\TT{\{name\}\{a\}}
 shows that for the cell \TT{a} (\enquote{stale} when a cell it reads ran again or changed after it, \enquote{out of order}
-when it used what a cell below provides, \enquote{failed} when it lacked something, \enquote{not top to bottom} when it reads
+when it used what a cell below provides, \enquote{repeated} when it builds on its own last result, as \TT{x <- x + 1} does, and
+ran again since what it builds on was bound anew, \enquote{failed} when it lacked something, \enquote{not top to bottom} when it reads
 what only a cell below provides), and \cmd[flowr]{mrNotebookSummary}\TT{\{name\}} says whether the notebook runs top
 to bottom, else an order it runs in. Redefine \cmd{mrCellBadge}\TT{\{color\}\{text\}} to change how a state looks.
 This needs a flowR with the cell-order query.
+With the package option \TT{notebooks} (it loads \TT{tcolorbox}), \TT{\textbackslash begin\{mrcell\}\{name\}\{a\}} draws
+the cell \TT{a} as a box around its listing: its name in the margin with the places it ran below, its state on its frame,
+and the frame in the color of its state. \cmd[flowr]{mrNotebookRuns}\TT{\{name\}} shows the session, the last run of a cell
+that went wrong marked, and \cmd[flowr]{mrNameCell}\TT{\{a\}\{\textbackslash(C\_1\textbackslash)\}} names a cell where its
+label is not what to show.
+With the option \TT{graphs}, \cmd[flowr]{mrCellGraph}\TT{\{a,b,c\}} draws what the cells read of each other as flowR's
+cell graph, a dataflow graph of the reads of each cell and the definitions in other cells they read, the vertices of each
+cell framed. \cmd[flowr]{mrCellOrderTree}\TT{\{a,b,c\}} draws the orders the cells run in as a tree: each path from the
+start is an order, a bold cell ends one that runs all cells, and a dashed leaf says how many cells an order leaves behind.
+
+\subsubsection*{Examples}
+Take a notebook of three cells that ran as \TT{load}, \TT{scale}, \TT{load}, \TT{report}. The cell \TT{scale}
+reads \TT{values}, and \TT{load} bound it anew after \TT{scale} ran, so what \TT{scale} computed is stale.
+Each cell is a listing with a name, and \cmd[flowr]{mrNotebook} ties them together:
+\begin{latex}
+\mrNameCell{load}{Load}\mrNameCell{scale}{Scale}\mrNameCell{report}{Report}
+\mrNotebook[session={load,scale,load,report}]{demo}{load,scale,report}
+\begin{mrcell}{demo}{load}
+\begin{mr}[mrname=load]
+values <- c(3, 1, 4)
+\end{mr}
+\end{mrcell}
+... % scale and report the same way
+\end{latex}
+\mrNameCell{load}{Load}\mrNameCell{scale}{Scale}\mrNameCell{report}{Report}
+\mrNotebook[session={load,scale,load,report}]{demo}{load,scale,report}
+\begin{mrcell}{demo}{load}
+\begin{mr}[mrname=load]
+values <- c(3, 1, 4)
+\end{mr}
+\end{mrcell}
+\begin{mrcell}{demo}{scale}
+\begin{mr}[mrname=scale]
+z <- (values - mean(values)) / sd(values)
+\end{mr}
+\end{mrcell}
+\begin{mrcell}{demo}{report}
+\begin{mr}[mrname=report]
+print(z)
+\end{mr}
+\end{mrcell}
+The frame and the badge of each box follow the state of its cell: orange for \enquote{stale},
+\enquote{edited}, \enquote{out of order}, and \enquote{repeated}, red for \enquote{failed} and for a cell that is
+not top to bottom, and a plain frame for a cell that is up to date or did not run. The same facts are available as text.
+\cmd[flowr]{mrCellState}\TT{\{demo\}\{scale\}} gives \mrCellState{demo}{scale}, and
+\cmd[flowr]{mrCellState}\TT{\{demo\}\{report\}} gives \mrCellState{demo}{report} (a plain cell has no badge).
+\cmd[flowr]{mrNotebookSummary}\TT{\{demo\}} says that the notebook \mrNotebookSummary{demo}.
+\cmd[flowr]{mrNotebookRuns}\TT{\{demo\}} lists the runs of the session in order, marking the cells whose last run went
+wrong: \mrNotebookRuns{demo}.
+
+A cell that reads what only a cell below provides makes a notebook that does not run top to bottom, even when the session
+happened to run it in a working order. Here \TT{show} is above \TT{make}:
+\begin{latex}
+\mrNotebook[session={make,show}]{order}{show,make}
+\end{latex}
+\mrNotebook[session={make,show}]{order}{show,make}
+\begin{mrcell}{order}{show}
+\begin{mr}[mrname=show]
+print(total)
+\end{mr}
+\end{mrcell}
+\begin{mrcell}{order}{make}
+\begin{mr}[mrname=make]
+total <- sum(1:10)
+\end{mr}
+\end{mrcell}
+\cmd[flowr]{mrNotebookSummary}\TT{\{order\}}: the notebook \mrNotebookSummary{order}.
+\Cref{fig:cells} shows what the cells read of each other with \cmd[flowr]{mrCellGraph}, and the orders in which
+they run with \cmd[flowr]{mrCellOrderTree}. The graph is the place to look for why a cell has its state, the tree to
+find an order that runs.
+\begin{figure}[htbp]
+\begin{latex}
+\mrCellGraph{load,scale,report} \hfill \mrCellOrderTree{show,make}
+\end{latex}
+\begin{center}
+\mrCellGraph{load,scale,report}\hfill\mrCellOrderTree{show,make}
+\end{center}
+\caption{The cell graph of \TT{load}, \TT{scale}, and \TT{report}, and the orders of \TT{show} and \TT{make}.}\label{fig:cells}
+\end{figure}
 
 \section{Computing with R}\label{sec:r}
 \needsr{} With the option \TT{eval}, one \TT{Rscript} answers all queries of a run at its end
@@ -921,10 +1018,16 @@ as listings reads no other characters (\TT{\textasciitilde} for a time, \TT{+} f
 code with definitions, pipes, loops, and file access, with pdf\TeX's timer (without start-up and
 shipout). Each case is typeset five times in four variants, timing the second of two runs: the R of
 \pkg{xlistings} without links, \pkg{magic-r} with its database only, with the definitions of the
-document, and with the answer of flowR. The last column is the whole run that computes the answer of
-flowR (document, script, and flowR in docker), which a document only pays when its code changed.
+document, and with the answer of flowR. The column \textit{first run} is the whole run that computes the answer of
+flowR (document, script, and flowR), which a document only pays when its code changed.
+It is mostly overhead, not analysis. \textit{flowR start-up} is what flowR needs to answer
+nothing (node, its code, the REPL). \textit{flowR analysis} is the time flowR reports for the
+lint query of the listing in a fresh process, which includes loading the signature database on the
+first query. The same query on a warm process adds only tens of milliseconds for each further listing,
+and the rest of the first run is the \TeX{} run, the script, and its cache. The numbers
+depend on the machine and on the backend (docker adds its container start).
 \begin{center}
-\small
+\small\setlength\tabcolsep{3.5pt}
 \IfFileExists{bench/bench-results.tex}{\input{bench/bench-results.tex}}
   {\IfFileExists{bench-results.tex}{\input{bench-results.tex}}% l3build doc
     {\textit{Run \texttt{sh bench/run.sh} to fill in this table.}}}
