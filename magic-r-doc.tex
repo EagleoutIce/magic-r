@@ -130,8 +130,10 @@
 \def\doc@needs#1{\ifx\relax#1\relax\else\protect\,\string\needs#1\fi}% written as is
 \NewDocumentCommand\cmd{O{}m}{\doc@target{cmd.#2}\immediate\write\@auxout{\string\doccmdname{#2}{cmd.#2}}%
   \TT{\color{plum}\textbackslash#2}\index{#2@\texttt{\color{plum}\textbackslash #2}\doc@needs{#1}\string|hyperpage}}
-\NewDocumentCommand\key{O{}m}{\doc@target{key.#2}\doc@register{#2}{key.#2}%
-  \TT{#2}\index{#2@\texttt{#2} \idxkind{key}\doc@needs{#1}\string|hyperpage}}
+% \key[needs]<kind>{name}: a key of listings, or of the kind (notebook key, graph key, ...)
+\NewDocumentCommand\key{O{}D<>{key}m}{\doc@target{\doc@keyid{#2}{#3}}\doc@register{#3}{\doc@keyid{#2}{#3}}%
+  \TT{#3}\index{#3@\texttt{#3} \idxkind{#2}\doc@needs{#1}\string|hyperpage}}
+\def\doc@keyid#1#2{key.\detokenize{#1}.#2}
 \NewDocumentCommand\env{O{}m}{\doc@target{env.#2}\doc@register{#2}{env.#2}%
   \TT{\color{plum-dark}#2}\index{#2@\texttt{\color{plum-dark}#2} \idxkind{environment}\doc@needs{#1}\string|hyperpage}}
 \NewDocumentCommand\option{O{}mm}{\doc@target{opt.#2}\doc@register{#2}{opt.#2}\TT{\bfseries\color{plum}#2}%
@@ -382,7 +384,7 @@ that exports it. It starts with R's defaults (\cmd{mrDefaultSearchPath}). \bmr{l
 where \bmr{p} is a variable. By hand:
 \begin{description}
 \item \cmd{mrAttach}\TT{\{pkg,...\}}, \cmd{mrDetach}\TT{\{pkg,...\}} attach and detach packages.
-  The key \key{attach} does the same for a listing, \code|\bmr[attach=dplyr]{n()}|.
+  The key \key<inline key>{attach} does the same for a listing, \code|\bmr[attach=dplyr]{n()}|.
 \item \cmd{mrSearchPath}\TT{\{pkg,...\}} sets the whole path, the first package is searched first.
 \item The key \key{mrlibrary}\TT{=\{pkg,...\}} lets a listing run as if it started with
   \code|library(pkg)| for each package, without showing these calls. The packages are attached for this
@@ -554,7 +556,7 @@ and no mermaid links on the clipboard. Newer versions work as long as flowR's qu
   the command of node.
 \end{description}
 \backends{node,docker} To compare flowR versions or builds on one document, a listing (key
-\key[flowr]{mrflowr}) or a graph or query (key \key[flowr]{flowr}) can name another flowR, as
+\key[flowr]{mrflowr}) or a graph or query (key \key[flowr]<graph key>{flowr}) can name another flowR, as
 \TT{docker:<image>} or \TT{node:<command>}. That flowR answers the graphs, slices, arrows, findings, and
 queries of the listing or command, while names still link as the document's flowR says. \cmd[flowr]{mrFlowrDescription}\TT{\{flowr\}}
 says which flowR answered, \cmd[flowr]{mrFlowrDescription}\TT{\{\}} the one of the document (here:
@@ -712,16 +714,16 @@ draws the dataflow graph of the listing with the key \key{mrname}\TT{=label},
 \cmd[flowr]{mrCallGraph}\TT{[keys]\{label\}} its call graph: which function calls which, from the top level
 to the functions of R. Their keys:
 \begin{description}
-\item \key[flowr]{legend}\TT{=true|false} a legend below the graph that names its shapes and edges
+\item \key[flowr]<graph key>{legend}\TT{=true|false} a legend below the graph that names its shapes and edges
   (default: the option \TT{graphs-legend}),
-\item \key[flowr]{lines}\TT{=true|false} the line of its code in every node, after the id of a vertex
+\item \key[flowr]<graph key>{lines}\TT{=true|false} the line of its code in every node, after the id of a vertex
   (\cmd[flowr]{mrGraphLine} typesets it, default: the option \TT{graphs-lines}),
-\item \key[flowr]{rowsep}\TT{=cm} the least distance between rows (default \TT{0.2}), rows with edges
+\item \key[flowr]<graph key>{rowsep}\TT{=cm} the least distance between rows (default \TT{0.2}), rows with edges
   running sideways get more,
-\item \key[flowr]{mermaid}\TT{=text} instead of the graph a link to flowR's own drawing of it on
+\item \key[flowr]<graph key>{mermaid}\TT{=text} instead of the graph a link to flowR's own drawing of it on
   \href{https://mermaid.live}{mermaid.live} (default text \TT{mermaid.live}), made from the current code,
-\item \key[flowr]{function}\TT{=name} only what a function calls, for the call graph,
-\item \key[flowr]{flowr}\TT{=flowr} another flowR for this graph (\cref{sec:backends}),
+\item \key[flowr]<graph key>{function}\TT{=name} only what a function calls, for the call graph,
+\item \key[flowr]<graph key>{flowr}\TT{=flowr} another flowR for this graph (\cref{sec:backends}),
 \item any other key is an option of TikZ, e.g.\ \TT{scale=.7,transform shape}.
 \end{description}
 A vertex of the dataflow graph shows its id (\cmd[flowr]{mrGraphId}) and what it reads or calls of R
@@ -817,8 +819,8 @@ twice <- function(f, x) f(f(x))
 Code needs no listing to open in the playground. \cmd[flowr]{mrPlay}\TT{[keys]\{code\}} gives the button for code
 (statements split at \TT{;}), \cmd[flowr]{mrPlayFile}\TT{[keys]\{file\}} for an R script or a notebook, which opens
 as one, and \cmd[flowr]{mrPlayProject}\TT{[keys]\{files\}} for several files or a directory, which open as files
-of the project (the first, or \TT{main.R} of a directory, in front). The key \key[flowr]{text}\TT{=\{...\}} makes it a link of
-that text, \key[flowr]{url} shows the address, and \key[flowr]{store}\TT{=\textbackslash cs} keeps it in a macro for
+of the project (the first, or \TT{main.R} of a directory, in front). The key \key[flowr]<playground key>{text}\TT{=\{...\}} makes it a link of
+that text, \key[flowr]<playground key>{url} shows the address, and \key[flowr]<playground key>{store}\TT{=\textbackslash cs} keeps it in a macro for
 \TT{\textbackslash href}. \cmd[flowr]{mrPlayLink}\TT{\{text\}\{code\}} and \cmd[flowr]{mrPlayUrl}\TT{[\textbackslash cs]\{code\}}
 are short for them.
 \begin{latex}
@@ -834,8 +836,8 @@ gives \mrPlay{x <- c(1, 2); mean(x)} \mrPlayLink{the scores}{scores <- c(48, 91)
 \subsection{Requesting flowR Queries}
 \backends{node,docker,r} \cmd[flowr]{mrFlowrQuery}\TT{[block=label,path=/json/pointer]\{name\}\{query\}} asks flowR
 any query of its \href{https://github.com/flowr-analysis/flowr/wiki/Query-API}{query API} about a
-listing (\key[flowr]{block}) or the whole document, and \cmd[flowr]{mrFlowrValue}\TT{\{name\}} shows the part of
-the answer the JSON pointer \key[flowr]{path} names. A query can come before or after its value. For the
+listing (\key[flowr]<query key>{block}) or the whole document, and \cmd[flowr]{mrFlowrValue}\TT{\{name\}} shows the part of
+the answer the JSON pointer \key[flowr]<query key>{path} names. A query can come before or after its value. For the
 listing \TT{files} of \cref{sec:deps}:
 \begin{latex}
 \mrFlowrQuery[block=files,path=/dependencies/read/0/value]
@@ -861,23 +863,23 @@ the answers read \mrNotebookUnknown.
   \cmd{mrNotebookFile}\TT{[keys]\{name\}\{file\}} reads an \TT{.Rmd}, \TT{.qmd}, or \TT{.ipynb} file (one run later).
 \item \cmd[flowr]{mrCellState}\TT{\{name\}\{a\}} is the state of a cell, \cmd[flowr]{mrNotebookSummary}\TT{\{name\}} whether
   the notebook runs top to bottom, \cmd[flowr]{mrNotebookRuns}\TT{\{name\}} the session, and
-  \cmd[flowr]{mrNameCell}\TT{\{a\}\{\textbackslash(C\_1\textbackslash)\}} how a cell is named.
+  \cmd{mrNameCell}\TT{\{a\}\{\textbackslash(C\_1\textbackslash)\}} how a cell is named.
 \item \cmd[flowr]{mrCellGraph}\TT{\{a,b,c\}} draws what the cells read of each other, \cmd[flowr]{mrCellOrderTree}\TT{\{a,b,c\}}
   the orders they run in, each a path from the start dot (a bold cell ends an order that runs all of them).
 \end{description}
 The keys, also for all notebooks with \cmd{mrNotebookSetup}\TT{\{keys\}} or the package option \TT{notebook=\{keys\}}:
 \begin{description}
-\item \key[flowr]{session} the order the cells ran in, \key{title} the title of the box.
-\item \key{numbers}\TT{=cell} numbers each cell from 1, \TT{continue} on from cell to cell, \TT{file} by the lines of the file
-  (the default of \cmd{mrNotebookFile}), \TT{none} not at all. \key{compact} draws tighter cells.
-\item \key{graph}\TT{=bottom} (with the option \TT{graphs}, else \TT{none}) puts the cell graph below the cells,
-  \TT{right} or \TT{top} puts it there, and \key{tree} does the same for the order tree. Two at one place sit side by side,
-  and at the right they shrink to the height of the cells. \key[flowr]{arrows} draws an arrow from each name a cell
-  reads to where another cell defines it, over the code as \key{mrarrows} does (\cref{sec:arrows}).
-\item \key[flowr]{play}\TT{=notebook} gives the box a button into flowR's playground, \TT{cells} gives one to each cell,
-  and \TT{none} leaves it out. \key[flowr]{style}\TT{=rmd|qmd|ipynb} is the file it opens.
-\item \key{label} names the notebook for \TT{\textbackslash ref} and \TT{\textbackslash cref} (\TT{nb:name} by default),
-  \key{cell label} is the prefix of the labels of its cells (\TT{cell:name:} by default).
+\item \key[flowr]<notebook key>{session} the order the cells ran in, \key<notebook key>{title} the title of the box.
+\item \key<notebook key>{numbers}\TT{=cell} numbers each cell from 1, \TT{continue} on from cell to cell, \TT{file} by the lines of the file
+  (the default of \cmd{mrNotebookFile}), \TT{none} not at all. \key<notebook key>{compact} draws tighter cells.
+\item \key[flowr]<notebook key>{graph}\TT{=bottom} (with the option \TT{graphs}, else \TT{none}) puts the cell graph below the cells,
+  \TT{right} or \TT{top} puts it there, and \key[flowr]<notebook key>{tree} does the same for the order tree. Two at one place sit side by side,
+  and at the right they shrink to the height of the cells. \key[flowr]<notebook key>{arrows} draws an arrow from each name a cell
+  reads to where another cell defines it, over the code as \key[flowr]{mrarrows} does (\cref{sec:arrows}).
+\item \key[flowr]<notebook key>{play}\TT{=notebook} gives the box a button into flowR's playground, \TT{cells} gives one to each cell,
+  and \TT{none} leaves it out. \key[flowr]<notebook key>{style}\TT{=rmd|qmd|ipynb} is the file it opens.
+\item \key<notebook key>{label} names the notebook for \TT{\textbackslash ref} and \TT{\textbackslash cref} (\TT{nb:name} by default),
+  \key<notebook key>{cell label} is the prefix of the labels of its cells (\TT{cell:name:} by default).
 \end{description}
 Each notebook and each cell gets a label and, with \pkg{hyperref}, an anchor at its box. A cell is shown by its number in the
 notebook, or by its name where \cmd{mrNameCell} names it, and \pkg{cleveref} calls them notebook and cell.
@@ -949,7 +951,7 @@ total <- sum(1:10)
 \end{mr}
 \end{mrcell}
 \end{mrnotebook}
-The playground opens the same cells as R~Markdown, Quarto, or Jupyter (\key[flowr]{style}), here
+The playground opens the same cells as R~Markdown, Quarto, or Jupyter (\key[flowr]<notebook key>{style}), here
 \mrNotebook[style=rmd,play=notebook]{order-rmd}{show,make}\mrNotebookPlay{order-rmd}~\TT{rmd},
 \mrNotebook[style=qmd,play=notebook]{order-qmd}{show,make}\mrNotebookPlay{order-qmd}~\TT{qmd}, and
 \mrNotebook[style=ipynb,play=notebook,session={make,show}]{order-ipynb}{show,make}\mrNotebookPlay{order-ipynb}~\TT{ipynb},
@@ -983,7 +985,7 @@ print(z * y)
 
 \subsubsection*{Notebook files}
 The title is the \TT{title:} of the front matter or the first heading, and the numbers are the lines of the file.
-The key \key{arrows} draws an arrow from each name a cell reads to where another cell defines it.
+The key \key[flowr]<notebook key>{arrows} draws an arrow from each name a cell reads to where another cell defines it.
 \begin{latex}
 \mrNotebookFile[style=qmd,arrows,graph=none]{scores}{examples/notebook.Rmd}
 \end{latex}
@@ -1037,7 +1039,7 @@ rev(squares)  # :yields: !*\mrYield*!
 The environment \env[r]{rsession} runs its lines like R's console (an input may span lines) in an
 environment of its own, and shows prompts that do not copy. Names defined in a session link to
 their definition within it. On beamer slides, the inputs appear one after the other (keys
-\key[r]{animate}, \key[r]{start}, \key[r]{listing}, and \cmd[r]{mrSessionSetup} sets them for all sessions).
+\key<session key>{animate}, \key<session key>{start}, \key<session key>{listing}, and \cmd[r]{mrSessionSetup} sets them for all sessions).
 With the option \TT{playground} (key \TT{play}), a session links into flowR's playground with its
 transcript as \TT{session.Rout}, after the part of \cmd[r]{mrRSetup} it needs (the packages whose names
 it uses and the definitions it reads, formatted over lines): the playground runs the inputs and
@@ -1060,7 +1062,7 @@ summary(x > 10)
 \backends{node,docker} The environment \env[flowr]{flowrsession} runs its lines in flowR's REPL and shows
 each after the prompt \TT{R>}, with what flowR prints for it: a command (\TT{:query}, \TT{:dataflow*},
 \TT{:normalize*}, see \TT{:help}) in the color of keywords, or R. flowR only runs R with the key
-\key[flowr]{rcode} (its engine \TT{r-shell} and \TT{--r-session-access}), else it says that it may not.
+\key[flowr]<session key>{rcode} (its engine \TT{r-shell} and \TT{--r-session-access}), else it says that it may not.
 The keys \TT{animate}, \TT{start}, and \TT{listing} are those of \env[r]{rsession}. The output is ASCII,
 as listings reads no other characters (\TT{\textasciitilde} for a time, \TT{+} for a branch of a tree).
 \begin{latex}
