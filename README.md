@@ -3,7 +3,7 @@
 [![LPPL 1.3c](https://img.shields.io/badge/License-LPPL%201.3c-yellow.svg)](https://www.latex-project.org/lppl.txt) [![compile](https://github.com/EagleoutIce/magic-r/actions/workflows/compile.yaml/badge.svg)](https://github.com/EagleoutIce/magic-r/actions/workflows/compile.yaml) [![verify links](https://github.com/EagleoutIce/magic-r/actions/workflows/links.yaml/badge.svg)](https://github.com/EagleoutIce/magic-r/actions/workflows/links.yaml)
 
 Write plain R in your LaTeX documents and slides, and get listings that link themselves: functions and data sets of packages link to their help pages, and everything you define links back to its definition.
-With [flowR](https://github.com/flowr-analysis/flowr) the package also finds the packages your code loads, and can draw slices, dataflow graphs, and linter findings. With R it can compute values and whole console sessions.
+With [flowR](https://github.com/flowr-analysis/flowr) the package also finds the packages your code loads, and can draw slices, dataflow graphs, linter findings, and notebooks (also from `.Rmd`, `.qmd`, and `.ipynb` files) with the order their cells ran in. With R it can compute values and whole console sessions.
 
 **The [documentation](https://github.com/EagleoutIce/magic-r/blob/gh-pages/magic-r-doc.pdf) describes every feature and option.**
 

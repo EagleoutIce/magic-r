@@ -345,6 +345,8 @@ A copy of the package in a folder of the project needs no change of \TT{TEXINPUT
 \item \option[flowr]{graphs-legend}{false} give graphs a legend by default (\cref{sec:graphs}).
 \item \option[flowr]{graphs-lines}{false} show the line of its code in every node of a graph by default (\cref{sec:graphs}).
 \item \option[flowr]{playground}{false} a button beside every listing opens it in flowR's playground (\cref{sec:playground}).
+\item \option[flowr]{notebooks}{false} load \pkg{tcolorbox} for the cells of notebooks, \option[flowr]{notebook}{} the keys of
+  every notebook, e.g.\ \TT{notebook=\{numbers=continue,compact\}} (\cref{sec:notebooks}).
 \item \option[flowr]{arrowroute}{auto} the route of arrows: \TT{auto} lets an arrow to a definition above run
   over the top where it can, \TT{side} keeps every arrow beside the code (\cref{sec:arrows}).
 \item \option[flowr]{interactive}{} load \pkg{ocgx2} for listings whose arrows a click shows or hides (key
@@ -830,9 +832,9 @@ The listing reads \mrFlowrValue{reads} and writes with \mrFlowrValue{writer}.
 gives: \enquote{The listing reads \mrFlowrValue{reads} and writes with \mrFlowrValue{writer}.}
 Before flowR has answered, queries, graphs, and values show \textbf{??}.
 
-\subsection{Notebooks and the Order of their Cells}
+\subsection{Notebooks and the Order of their Cells}\label{sec:notebooks}
 \backends{node,docker} \cmd[flowr]{mrNotebook}\TT{[session=\{a,b,a\}]\{name\}\{a,b,c\}} takes the listings
-\TT{a}, \TT{b}, and \TT{c} (key \key{mrname}) as the cells of a notebook and the \key[flowr]{session} as the order
+\TT{a}, \TT{b}, and \TT{c} as the cells of a notebook and the \key[flowr]{session} as the order
 they ran in. flowR's \href{https://github.com/flowr-analysis/flowr/wiki/Query-API}{cell-order query} then tells
 for each cell whether it runs top to bottom and what the session did to it: \cmd[flowr]{mrCellState}\TT{\{name\}\{a\}}
 shows that for the cell \TT{a} (\enquote{stale} when a cell it reads ran again or changed after it, \enquote{out of order}
@@ -840,10 +842,16 @@ when it used what a cell below provides, \enquote{repeated} when it builds on it
 ran again since what it builds on was bound anew, \enquote{failed} when it lacked something, \enquote{not top to bottom} when it reads
 what only a cell below provides), and \cmd[flowr]{mrNotebookSummary}\TT{\{name\}} says whether the notebook runs top
 to bottom, else an order it runs in. Redefine \cmd{mrCellBadge}\TT{\{color\}\{text\}} to change how a state looks.
-This needs a flowR with the cell-order query.
-With the package option \TT{notebooks} (it loads \TT{tcolorbox}), \TT{\textbackslash begin\{mrcell\}\{name\}\{a\}} draws
-the cell \TT{a} as a box around its listing: its name in the margin with the places it ran below, its state on its frame,
-and the frame in the color of its state. \cmd[flowr]{mrNotebookRuns}\TT{\{name\}} shows the session, the last run of a cell
+This needs a flowR with the cell-order query. With a flowR that lacks it (an older release, or no flowR at all),
+magic-r warns once and shows \cmd{mrNotebookUnknown} (\enquote{\mrNotebookUnknown}) instead of the answers.
+Only answers that are still pending show \textbf{??}.
+
+With the package option \TT{notebooks} (it loads \TT{tcolorbox}), \TT{\textbackslash begin\{mrcell\}[name]\{a\}} draws
+the cell \TT{a} as a box around its listing: when it ran and its name in the margin, its state on its frame,
+and the frame in the color of its state. The notebook defaults to the one \cmd{mrNotebook} or \TT{mrnotebook} started last.
+The listing in a cell takes the name of the cell, so it needs no key \key{mrname}. Elsewhere, the key \TT{name} of
+\pkg{listings} names a listing just like \key{mrname}.
+\cmd[flowr]{mrNotebookRuns}\TT{\{name\}} shows the session, the last run of a cell
 that went wrong marked, and \cmd[flowr]{mrNameCell}\TT{\{a\}\{\textbackslash(C\_1\textbackslash)\}} names a cell where its
 label is not what to show.
 With the option \TT{graphs}, \cmd[flowr]{mrCellGraph}\TT{\{a,b,c\}} draws what the cells read of each other as flowR's
@@ -851,34 +859,59 @@ cell graph, a dataflow graph of the reads of each cell and the definitions in ot
 cell framed. \cmd[flowr]{mrCellOrderTree}\TT{\{a,b,c\}} draws the orders the cells run in as a tree: each path from the
 start is an order, a bold cell ends one that runs all cells, and a dashed leaf says how many cells an order leaves behind.
 
+\TT{\textbackslash begin\{mrnotebook\}[keys]\{name\}} holds the cells of a notebook in one box with a title, and
+\cmd{mrNotebookFile}\TT{[keys]\{name\}\{file\}} typesets a notebook from an R~Markdown (\TT{.Rmd}), Quarto (\TT{.qmd}),
+or Jupyter (\TT{.ipynb}) file in such a box: each R chunk or code cell becomes a cell named by its label
+(\TT{\{r label\}} or \TT{\#| label: label}, else \TT{cell1}, \ldots), with the text between them. The script reads the file,
+so the notebook shows up one run later. A Jupyter notebook brings its session along, the order of its execution counts.
+The keys of \cmd{mrNotebook}, \TT{mrnotebook}, and \cmd{mrNotebookFile} are
+\begin{description}
+\item \key[flowr]{session} the order the cells ran in, as above.
+\item \key{numbers}\TT{=cell} numbers the lines of each cell from 1. \TT{continue} goes on from cell to cell, so a long
+  notebook reads as one document, and \TT{none} leaves the numbers out.
+\item \key{compact} draws tighter boxes with the name and the state of a cell on its frame, easier to take in at a glance.
+\item \key[flowr]{play}\TT{=notebook} (the default with the option \TT{playground}) gives the notebook one button that opens
+  all of it in flowR's playground, at its first cell or in its title. \TT{cells} gives each cell a button of its own, \TT{none} no button.
+\item \key[flowr]{style}\TT{=rmd} the file the button opens. All three hold the same cells, and the playground reads each of them.
+  \TT{rmd} writes R~Markdown chunks named in their header (\TT{\{r load\}}), \TT{qmd} writes Quarto chunks named by an
+  option comment (\TT{\#| label: load}), and \TT{ipynb} writes a Jupyter notebook whose execution counts are the last runs of
+  the session, so the playground knows in which order the cells ran.
+\item \key{title} the title of the box (by default the name of the notebook, for a file its name).
+\item \key{graph}\TT{=none} draws the cell graph and the order tree inside the box, to the \TT{right} of the cells or on
+  \TT{top} of them, and \key{draw}\TT{=\{graph,tree\}} picks which of the two. They need the option \TT{graphs} and show
+  up one run after the cells.
+\end{description}
+\cmd{mrNotebookSetup}\TT{\{keys\}} sets keys for all notebooks that follow, the package option \TT{notebook=\{keys\}} for the whole document.
+
 \subsubsection*{Examples}
 Take a notebook of three cells that ran as \TT{load}, \TT{scale}, \TT{load}, \TT{report}. The cell \TT{scale}
 reads \TT{values}, and \TT{load} bound it anew after \TT{scale} ran, so what \TT{scale} computed is stale.
-Each cell is a listing with a name, and \cmd[flowr]{mrNotebook} ties them together:
+\cmd[flowr]{mrNotebook} ties the cells together, here with numbers that go on from cell to cell:
 \begin{latex}
 \mrNameCell{load}{Load}\mrNameCell{scale}{Scale}\mrNameCell{report}{Report}
-\mrNotebook[session={load,scale,load,report}]{demo}{load,scale,report}
-\begin{mrcell}{demo}{load}
-\begin{mr}[mrname=load]
+\mrNotebook[session={load,scale,load,report},numbers=continue]
+  {demo}{load,scale,report}
+\begin{mrcell}{load}
+\begin{mr}
 values <- c(3, 1, 4)
 \end{mr}
 \end{mrcell}
 ... % scale and report the same way
 \end{latex}
 \mrNameCell{load}{Load}\mrNameCell{scale}{Scale}\mrNameCell{report}{Report}
-\mrNotebook[session={load,scale,load,report}]{demo}{load,scale,report}
-\begin{mrcell}{demo}{load}
-\begin{mr}[mrname=load]
+\mrNotebook[session={load,scale,load,report},numbers=continue]{demo}{load,scale,report}
+\begin{mrcell}{load}
+\begin{mr}
 values <- c(3, 1, 4)
 \end{mr}
 \end{mrcell}
-\begin{mrcell}{demo}{scale}
-\begin{mr}[mrname=scale]
+\begin{mrcell}{scale}
+\begin{mr}
 z <- (values - mean(values)) / sd(values)
 \end{mr}
 \end{mrcell}
-\begin{mrcell}{demo}{report}
-\begin{mr}[mrname=report]
+\begin{mrcell}{report}
+\begin{mr}
 print(z)
 \end{mr}
 \end{mrcell}
@@ -892,34 +925,33 @@ not top to bottom, and a plain frame for a cell that is up to date or did not ru
 wrong: \mrNotebookRuns{demo}.
 
 A cell that reads what only a cell below provides makes a notebook that does not run top to bottom, even when the session
-happened to run it in a working order. Here \TT{show} is above \TT{make}:
+happened to run it in a working order. Here \TT{show} is above \TT{make}, in a compact \TT{mrnotebook} with its cell
+graph and order tree at the right. The graph is the place to look for why a cell has its state, the tree to find an order that runs.
 \begin{latex}
-\mrNotebook[session={make,show}]{order}{show,make}
+\begin{mrnotebook}[title=Order,session={make,show},compact,
+    graph=right]{order}
+\begin{mrcell}{show}
+...
+\end{mrnotebook}
 \end{latex}
-\mrNotebook[session={make,show}]{order}{show,make}
-\begin{mrcell}{order}{show}
-\begin{mr}[mrname=show]
+\begin{mrnotebook}[title=Order,session={make,show},compact,graph=right]{order}
+\begin{mrcell}{show}
+\begin{mr}
 print(total)
 \end{mr}
 \end{mrcell}
-\begin{mrcell}{order}{make}
-\begin{mr}[mrname=make]
+\begin{mrcell}{make}
+\begin{mr}
 total <- sum(1:10)
 \end{mr}
 \end{mrcell}
+\end{mrnotebook}
 \cmd[flowr]{mrNotebookSummary}\TT{\{order\}}: the notebook \mrNotebookSummary{order}.
-\Cref{fig:cells} shows what the cells read of each other with \cmd[flowr]{mrCellGraph}, and the orders in which
-they run with \cmd[flowr]{mrCellOrderTree}. The graph is the place to look for why a cell has its state, the tree to
-find an order that runs.
-\begin{figure}[htbp]
+Last, the R~Markdown file \TT{examples/notebook.Rmd} as a notebook, its button opening it as a Quarto file:
 \begin{latex}
-\mrCellGraph{load,scale,report} \hfill \mrCellOrderTree{show,make}
+\mrNotebookFile[style=qmd,numbers=continue]{scores}{examples/notebook.Rmd}
 \end{latex}
-\begin{center}
-\mrCellGraph{load,scale,report}\hfill\mrCellOrderTree{show,make}
-\end{center}
-\caption{The cell graph of \TT{load}, \TT{scale}, and \TT{report}, and the orders of \TT{show} and \TT{make}.}\label{fig:cells}
-\end{figure}
+\mrNotebookFile[style=qmd,numbers=continue]{scores}{examples/notebook.Rmd}
 
 \section{Computing with R}\label{sec:r}
 \needsr{} With the option \TT{eval}, one \TT{Rscript} answers all queries of a run at its end
