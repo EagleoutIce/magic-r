@@ -671,12 +671,24 @@ export function execCached(repl, cmds, dir, cache = NO_CACHE, extra = []) {
 	return { answers, more: got.slice(miss.length) };
 }
 
+/** the time the newest file under `dir` changed, not looking into node_modules */
+function newestIn(dir) {
+	let newest = 0;
+	for(const entry of fs.readdirSync(dir, { withFileTypes: true, recursive: true })) {
+		if(entry.isFile() && !entry.parentPath.includes('node_modules')) {
+			newest = Math.max(newest, fs.statSync(path.join(entry.parentPath, entry.name)).mtimeMs);
+		}
+	}
+	return newest;
+}
+
 /**
  * What identifies the flowR of a command line: the files it names and flowR's package.json, with size
- * and time. undefined for anything else ('npx flowr'), whose version may change any time
+ * and time, and the newest file of flowR's build, as a rebuild of a checkout keeps its version and
+ * rewrites only the files that changed. undefined for anything else ('npx flowr'), whose version may change any time
  */
 export function commandIdentity(argv) {
-	const files = [], node = fs.realpathSync(process.execPath);
+	const files = [], built = [], node = fs.realpathSync(process.execPath);
 	for(const [i, a] of argv.entries()) {
 		const file = path.isAbsolute(a) || a.includes('/') || a.includes('\\') ? a : onPath(a);
 		try {
@@ -688,6 +700,7 @@ export function commandIdentity(argv) {
 			for(let dir = path.dirname(real), k = 0; k < 6 && dir !== path.dirname(dir); dir = path.dirname(dir), k++) {
 				if(fs.existsSync(path.join(dir, 'package.json'))) {
 					files.push(path.join(dir, 'package.json'));
+					built.push(`${dir}:${newestIn(dir)}`);
 					break;
 				}
 			}
@@ -698,10 +711,10 @@ export function commandIdentity(argv) {
 			}
 		}
 	}
-	return files.length ? files.map(f => {
+	return files.length ? [...files.map(f => {
 		const st = fs.statSync(f);
 		return `${f}:${st.size}:${st.mtimeMs}`;
-	}) : undefined;
+	}), ...built] : undefined;
 }
 
 /** the dependencies in the form of current flowR (2.2 names them libraries, readData, ...) */
