@@ -2540,12 +2540,9 @@ export function notebookTex(r, content) {
 export function writeNotebookFiles(input, requests) {
 	const job = input.replace(/\.mr\.R$/, '');
 	for(const r of requests.filter(r => r.kind === 'notebook-file' && /^[\w.-]+$/.test(String(r.name)) && /^\w+$/.test(String(r.env)))) {
-		let content;
-		try {
-			content = fs.readFileSync(path.resolve(path.dirname(input), String(r.path)), 'utf8');
-		} catch{
-			content = undefined;
-		}
+		/* TeX names the file as it found it, from the directory of the document, which an output directory (where the script runs) lies below */
+		const found = [0, 1, 2, 3].map(up => path.resolve(process.cwd(), ...Array(up).fill('..'), String(r.path))).find(f => fs.existsSync(f));
+		const content = found === undefined ? undefined : fs.readFileSync(found, 'utf8');
 		writeAtomic(`${job}.mr-nb-${r.name}.tex`, content === undefined ? `\\mrNotebookFileMissing{${texText(r.path)}}\n` : notebookTex(r, content));
 	}
 }

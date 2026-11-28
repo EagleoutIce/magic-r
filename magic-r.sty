@@ -1615,6 +1615,8 @@
       { \msg_warning:nnn { magic-r } { notebook-file } {#3} }
   }
 \msg_new:nnn { magic-r } { notebook-file } { The~notebook~file~'#1'~is~not~there. }
+% what the script writes for a notebook file it could not read
+\NewDocumentCommand \mrNotebookFileMissing { m } { \msg_warning:nnn { magic-r } { notebook-file } {#1} }
 % the session of a Jupyter notebook by its execution counts, unless the key session gives one
 \NewDocumentCommand \mrNotebookFileSession { m }
   { \cs_gset:cpe { mr@nbkeys@ \g__mr_nb_tl } { session = {#1} , \exp_not:v { mr@nbkeys@ \g__mr_nb_tl } } }
@@ -1626,7 +1628,7 @@
   { #2~has~no~#1~query,~so~notebooks~show~no~states.~A~flowR~with~it~goes~into~the~option~flowr-command. }
 \NewDocumentCommand \mrFlowrLacks { m m }
   { \bool_gset_true:N \g__mr_nb_unknown_bool \msg_warning:nnnn { magic-r } { lacks } {#1} {#2} }
-\NewDocumentCommand \mrNotebookUnknown { } { \textcolor{black!45}{unknown} }
+\NewDocumentCommand \mrNotebookUnknown { } { \textcolor{mrcellunknown}{unknown} }
 \cs_new:Npn \mr@nb@unknown #1 { \bool_if:NTF \g__mr_nb_unknown_bool {#1} { \mr@r@pending } }
 % answers: #3 what the session did (stale, out of order, repeated, missing, edited, up to date, empty: did not run),
 % #4 what the cell reads of cells below it (empty: it runs top to bottom), #5 why it has its state,
@@ -1657,9 +1659,9 @@
 % a step of the runs: #1 the cell, #2 the state of its last run (empty: not its last run)
 \NewDocumentCommand \mrNotebookStep { m m }
   {
-    \mrCellChip { \mrCellStateColor {#2} { black!45 } } {#1}
+    \mrCellChip { \mrCellStateColor {#2} { mrcellruns } } {#1}
   }
-\NewDocumentCommand \mrNotebookArrow { } { \,\textcolor{black!45}{\(\to\)}\, }
+\NewDocumentCommand \mrNotebookArrow { } { \,\textcolor{mrcellruns}{\(\to\)}\, }
 \NewDocumentCommand \mrCellChip { m m }
   { \textcolor{#1}{\sffamily\footnotesize\bfseries #2} }
 % how a cell is named where its label (C1) is not what to show, \mrNameCell{C1}{\(C_1\)}
@@ -1672,13 +1674,19 @@
   { \cs_gset:cpn { mr@nbtop@ #1 } { \mrNotebookVerdict {#2} {#3} } }
 \NewDocumentCommand \mrCellState { m m } { \cs_if_exist_use:cF { mr@nb@ #1 @ #2 } { \mr@nb@unknown { } } }
 \NewDocumentCommand \mrNotebookSummary { m } { \cs_if_exist_use:cF { mr@nbtop@ #1 } { \mr@nb@unknown { \mrNotebookUnknown } } }
-% the color of a state, for its frame, badge and step of the runs: \mrCellStateColor{state}{when it has none}
-\cs_gset:cpn { mr@cellcolor@stale } { mrwarning }
-\cs_gset:cpn { mr@cellcolor@edited } { mrwarning }
-\cs_gset:cpn { mr@cellcolor@out~of~order } { mrwarning }
-\cs_gset:cpn { mr@cellcolor@repeated } { mrwarning }
-\cs_gset:cpn { mr@cellcolor@missing } { mrerror }
-\cs_gset:cpn { mr@cellcolor@not~top~to~bottom } { mrerror }
+% the color of a state, for its frame, badge and step of the runs: \mrCellStateColor{state}{when it has none};
+% each state has a color of its own to redefine with \colorlet (\colorlet{mrcellstale}{blue}), darker than
+% mrwarning so that it reads on white
+\colorlet{mrcellwarning}{mrwarning!70!black}
+\colorlet{mrcellstale}{mrcellwarning}\colorlet{mrcelledited}{mrcellwarning}\colorlet{mrcelloutoforder}{mrcellwarning}
+\colorlet{mrcellrepeated}{mrcellwarning}\colorlet{mrcellmissing}{mrerror}\colorlet{mrcellnottop}{mrerror}
+\colorlet{mrcellunknown}{black!60}\colorlet{mrcellruns}{black!60}
+\cs_gset:cpn { mr@cellcolor@stale } { mrcellstale }
+\cs_gset:cpn { mr@cellcolor@edited } { mrcelledited }
+\cs_gset:cpn { mr@cellcolor@out~of~order } { mrcelloutoforder }
+\cs_gset:cpn { mr@cellcolor@repeated } { mrcellrepeated }
+\cs_gset:cpn { mr@cellcolor@missing } { mrcellmissing }
+\cs_gset:cpn { mr@cellcolor@not~top~to~bottom } { mrcellnottop }
 \NewExpandableDocumentCommand \mrCellStateColor { m m } { \cs_if_exist_use:cF { mr@cellcolor@ #1 } {#2} }
 % how the states show, to redefine: #1 state, #2 what it reads of cells below, #3 why
 \definecolor{mrfine}{HTML}{40A02B}
@@ -3048,7 +3056,7 @@
 \def\mr@cellframe#1{\mrCellStateColor{#1}{mrcellframe}}
 \def\mrcellgutter{9mm}
 \def\mrcellnumberwidth{4.5mm}
-\def\mr@cellruns{{\tiny\color{black!50}\mrCellRuns{\mr@nbname}{\mr@cellname}}}
+\def\mr@cellruns{{\tiny\color{mrcellruns}\mrCellRuns{\mr@nbname}{\mr@cellname}}}
 \tcbset{mr cell/.style={enhanced,colback=black!2,colframe=\mr@cellframe{\mrCellStateName{\mr@nbname}{\mr@cellname}},
     boxrule=.5pt,leftrule=1.6pt,arc=1.5pt,left=3pt,right=3pt,top=0pt,bottom=-1pt,
     enlarge left by=\mr@gutter,width=\linewidth-\mr@gutter,before skip=6pt,after skip=4pt,

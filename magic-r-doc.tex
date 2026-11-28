@@ -841,7 +841,14 @@ shows that for the cell \TT{a} (\enquote{stale} when a cell it reads ran again o
 when it used what a cell below provides, \enquote{repeated} when it builds on its own last result, as \TT{x <- x + 1} does, and
 ran again since what it builds on was bound anew, \enquote{failed} when it lacked something, \enquote{not top to bottom} when it reads
 what only a cell below provides), and \cmd[flowr]{mrNotebookSummary}\TT{\{name\}} says whether the notebook runs top
-to bottom, else an order it runs in. Redefine \cmd{mrCellBadge}\TT{\{color\}\{text\}} to change how a state looks.
+to bottom, else an order it runs in. Everything about how the states look can be changed. Each state has a color of
+its own to redefine with \TT{\textbackslash colorlet}: \TT{mrcellstale}, \TT{mrcelledited}, \TT{mrcelloutoforder},
+\TT{mrcellrepeated}, \TT{mrcellmissing}, and \TT{mrcellnottop} (not top to bottom), with \TT{mrcellunknown} for an
+answer flowR could not give and \TT{mrcellruns} for the runs of a session, as in
+\TT{\textbackslash colorlet\{mrcellstale\}\{blue!70!black\}}. Redefine \cmd{mrCellBadge}\TT{\{color\}\{text\}} to change
+how a state is written, \cmd{mrNotebookUnknown} for an unknown one, and \cmd{mrNotebookArrow} for the arrow between runs.
+The boxes are the \TT{tcolorbox} styles \TT{mr cell}, \TT{mr cell compact}, and \TT{mr notebook}, which
+\TT{\textbackslash tcbset\{mr cell/.append style=\{colback=white\}\}} adjusts.
 This needs a flowR with the cell-order query. With a flowR that lacks it (an older release, or no flowR at all),
 magic-r warns once and shows \cmd{mrNotebookUnknown} (\enquote{\mrNotebookUnknown}) instead of the answers.
 Only answers that are still pending show \textbf{??}.
@@ -859,8 +866,8 @@ cell graph, a dataflow graph of the reads of each cell and the definitions in ot
 cell framed. \cmd[flowr]{mrCellOrderTree}\TT{\{a,b,c\}} draws the orders the cells run in as a tree: each path from the
 start is an order, a bold cell ends one that runs all cells, and a dashed leaf says how many cells an order leaves behind.
 
-\TT{\textbackslash begin\{mrnotebook\}[keys]\{name\}} holds the cells of a notebook in one box with a title, and
-\cmd{mrNotebookFile}\TT{[keys]\{name\}\{file\}} typesets a notebook from an R~Markdown (\TT{.Rmd}), Quarto (\TT{.qmd}),
+The environment \TT{mrnotebook}, as in \TT{\textbackslash begin\{mrnotebook\}[keys]\{name\}}, holds the cells of a
+notebook in one box with a title, and \cmd{mrNotebookFile}\TT{[keys]\{name\}\{file\}} typesets a notebook from an R~Markdown (\TT{.Rmd}), Quarto (\TT{.qmd}),
 or Jupyter (\TT{.ipynb}) file in such a box: each R chunk or code cell becomes a cell named by its label
 (\TT{\{r label\}} or \TT{\#| label: label}, else \TT{cell1}, \ldots), with the text between them. The script reads the file,
 so the notebook shows up one run later. A Jupyter notebook brings its session along, the order of its execution counts.
