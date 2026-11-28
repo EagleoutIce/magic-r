@@ -63,6 +63,29 @@ measure() {
    printf '%s\n' "$(cat bench/bench-stat.txt)|$helper"
 }
 
+# milliseconds of wall time of a command, the best of three, in tenths
+wall() {
+   best=
+   for _ in 1 2 3; do
+      start=$(now)
+      "$@" > /dev/null 2>&1 || true
+      t=$(( ($(now) - start) / 100000 ))
+      if [ -z "$best" ] || [ "$t" -lt "$best" ]; then best=$t; fi
+   done
+   printf '%s\n' "$best"
+}
+# flowR's own time for the lint query of the sample of $1 lines, in whole ms
+analysis() {
+   $flowrcmd --no-ansi -e ":query @linter file://$PWD/bench/sample-$1.R" 2> /dev/null \
+      | sed -n 's/.*All queries together required[^0-9]*\([0-9][0-9]*\).*/\1/p' | tail -n 1
+}
+# the start-up of flowR (node, its code, the REPL) without any analysis
+flowrcmd=${MAGIC_R_FLOWR:-flowr}
+startup=
+if command -v "${flowrcmd%% *}" > /dev/null 2>&1; then
+   startup=$(wall $flowrcmd --no-ansi -e ':version')
+fi
+
 : > "$rows"
 grep -ve '^#' -e '^$' bench/cases.txt | while IFS='|' read -r lines label; do
    sample "$lines" > "bench/sample-$lines.R"
@@ -77,14 +100,19 @@ grep -ve '^#' -e '^$' bench/cases.txt | while IFS='|' read -r lines label; do
    else
       flowr="n/a & n/a"
    fi
-   printf '%s\n' "   $label & $lines & $(ms "$(avg "$x")") & $(ms "$(avg "$m")") & $(ms "$(avg "$d")") & $flowr \\\\" >> "$rows"
+   if [ -n "$startup" ] && a=$(analysis "$lines") && [ -n "$a" ]; then
+      split="$(ms "$startup") & $(ms "$((a * 10))")"
+   else
+      split="n/a & n/a"
+   fi
+   printf '%s\n' "   $label & $lines & $(ms "$(avg "$x")") & $(ms "$(avg "$m")") & $(ms "$(avg "$d")") & $flowr & $split \\\\" >> "$rows"
 done
 
 {
    printf '%s\n' '% written by bench/run.sh, do not edit'
-   printf '%s\n' '\begin{tabular}{@{}lrrrrrr@{}}'
+   printf '%s\n' '\begin{tabular}{@{}lrrrrrrrr@{}}'
    printf '%s\n' '   \toprule'
-   printf '%s\n' '   \textbf{Case} & \textbf{Lines} & \textbf{xlistings} & \textbf{magic-r} & \textbf{+ definitions} & \textbf{+ flowR} & \textbf{first run with flowR} \\'
+   printf '%s\n' '   \textbf{Case} & \textbf{Lines} & \textbf{xlistings} & \textbf{magic-r} & \textbf{+ definitions} & \textbf{+ flowR} & \textbf{first run} & \textbf{flowR start-up} & \textbf{flowR analysis} \\'
    printf '%s\n' '   \midrule'
    cat "$rows"
    printf '%s\n' '   \bottomrule'
