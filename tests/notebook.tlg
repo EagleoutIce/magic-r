@@ -84,10 +84,86 @@ TEST 5: verdict
 l. ......x0\hbox{\mrNotebookSummary{run}}\showbox0}
 ============================================================
 ============================================================
-TEST 6: not answered yet
+TEST 6: not answered, flowR off
+============================================================
+> \box...=
+\hbox(6.94444+0.0)x49.44456
+.\OT1/cmr/m/n/10 |
+.\pdfcolorstack 0 push {0.55 g 0.55 G}
+.\OT1/cmr/m/n/10 u
+.\OT1/cmr/m/n/10 n
+.\OT1/cmr/m/n/10 k
+.\OT1/cmr/m/n/10 n
+.\OT1/cmr/m/n/10 o
+.\kern-0.27779
+.\OT1/cmr/m/n/10 w
+.\OT1/cmr/m/n/10 n
+.\pdfcolorstack 0 pop
+! OK.
+<to be read again> 
+                   \endgroup 
+l. ......}{C1}|\mrNotebookSummary{other}}\showbox0}
 ============================================================
 ============================================================
+TEST 7: not answered yet
 ============================================================
-TEST 7: state colors
+> \box...=
+\hbox(6.94444+0.0)x10.86105
+.\OT1/cmr/bx/n/10 ?
+.\OT1/cmr/bx/n/10 ?
+.\kern 0.0
+! OK.
+<to be read again> 
+                   \endgroup 
+l. ......x0\hbox{\mrCellState{other}{C1}}\showbox0}
 ============================================================
 ============================================================
+TEST 8: a flowR without the query
+============================================================
+Package magic-r Warning: node flowR 2.17.13 has no cell-order query, so notebooks show no states. A flowR with it goes into the option flowr-command.
+> \box...=
+\hbox(6.94444+0.0)x49.44456
+.\OT1/cmr/m/n/10 |
+.\pdfcolorstack 0 push {0.55 g 0.55 G}
+.\OT1/cmr/m/n/10 u
+.\OT1/cmr/m/n/10 n
+.\OT1/cmr/m/n/10 k
+.\OT1/cmr/m/n/10 n
+.\OT1/cmr/m/n/10 o
+.\kern-0.27779
+.\OT1/cmr/m/n/10 w
+.\OT1/cmr/m/n/10 n
+.\pdfcolorstack 0 pop
+! OK.
+<to be read again> 
+                   \endgroup 
+l. ......}{C1}|\mrNotebookSummary{other}}\showbox0}
+============================================================
+============================================================
+TEST 9: state colors
+============================================================
+============================================================
+\g__mr_nbcells_cont_int=\count...
+\g__mr_nbline_cont_int=\count...
+============================================================
+TEST: continued numbers
+TARGET: mr.2.x
+TARGET: mr.u.2@x.1
+TARGET: mr.l.2@1@x@1
+TARGET: mr.c.2@1@1
+COPY: <-
+TARGET: mr.2.y
+TARGET: mr.u.2@y.1
+TARGET: mr.l.2@2@y@1
+TARGET: mr.c.2@2@1
+COPY: <-
+TARGET: mr.3.z
+TARGET: mr.u.3@z.1
+TARGET: mr.l.3@1@z@1
+TARGET: mr.c.3@1@1
+COPY: <-
+NUMBER: 4
+TARGET: mr.u.4@w.1
+TARGET: mr.l.4@1@w@1
+TARGET: mr.c.4@1@1
+NUMBER: 5

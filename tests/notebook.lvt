@@ -1,7 +1,7 @@
 % The states flowR's cell-order query gives the cells of a notebook, and the verdict on its order.
 \input{regression-test}
 \documentclass{article}
-\usepackage[database=testlinks,flowr=off]{magic-r}
+\usepackage[database=testlinks,flowr=off,notebooks]{magic-r}
 \usepackage{mrtest}
 \begin{document}
 \WarmUp
@@ -18,6 +18,32 @@
 \TEST{out of order and not top to bottom}{\Typeset{\mrCellState{run}{C3}}}
 \TEST{did not run}{\Typeset{\mrCellState{run}{C4}}}
 \TEST{verdict}{\setbox0\hbox{\mrNotebookSummary{run}}\showbox0}
-\TEST{not answered yet}{\Typeset{\mrCellState{other}{C1}}}
+% flowr=off: the notebooks that flowR did not answer are unknown, without flowR's answer pending
+\TEST{not answered, flowR off}{\setbox0\hbox{\mrCellState{other}{C1}|\mrNotebookSummary{other}}\showbox0}
+\ExplSyntaxOn \bool_gset_false:N \g__mr_nb_unknown_bool \ExplSyntaxOff
+\TEST{not answered yet}{\setbox0\hbox{\mrCellState{other}{C1}}\showbox0}
+\TEST{a flowR without the query}{\mrFlowrLacks{cell-order}{node flowR 2.17.13}\setbox0\hbox{\mrCellState{other}{C1}|\mrNotebookSummary{other}}\showbox0}
 \TEST{state colors}{\Typeset{\mrCellStateColor{stale}{x},\mrCellStateColor{edited}{x},\mrCellStateColor{out of order}{x},\mrCellStateColor{repeated}{x},\mrCellStateColor{missing}{x},\mrCellStateColor{not top to bottom}{x},\mrCellStateColor{up to date}{none}}}
+% the listings of cells take the name of their cell, and their numbers go on from cell to cell
+\mrNotebook[numbers=continue]{cont}{a,b}
+\BeginBox{continued numbers}
+\begin{mrcell}{a}
+\begin{mr}
+x <- 1
+y <- 2
+\end{mr}
+\end{mrcell}
+\begin{mrcell}{b}
+\begin{mr}
+z <- 3
+\end{mr}
+\typeout{NUMBER: \the\value{lstnumber}}
+\end{mrcell}
+\begin{mrcell}[cont]{c}
+\begin{mr}[name=named]
+w
+\end{mr}
+\typeout{NUMBER: \the\value{lstnumber}}
+\end{mrcell}
+\EndBox
 \END

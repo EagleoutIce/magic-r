@@ -1367,3 +1367,40 @@ test('the same code asked the same twice in one run (beamer overlays) runs once'
 	plan.keep(todo[0], { slice: 1 });
 	assert.deepEqual(plan.got.get(todo[1]), { slice: 1 });
 });
+
+test('a flowR without the cell-order query says so once, and the notebooks stay unknown', async() => {
+	const code = '## magic-r block 1\n## magic-r label a\nx <- 1\n## magic-r block 2\n## magic-r label b\nx\n'
+		+ '## magic-r request {"kind":"notebook","name":"n","block":"a,b","session":"a,b"}\n'
+		+ '## magic-r request {"kind":"cell-graph","name":"g","block":"a,b"}\n';
+	const out = await document(code);
+	assert.equal(out.match(/\\mrFlowrLacks\{cell-order\}\{node flowR 2\.16\.1\}/g)?.length, 1);
+	assert.doesNotMatch(out, /mrFlowrRequestsFailed|mrNotebookCell/);
+});
+
+test('the cells of a notebook as one Rmd, qmd, or Jupyter file for the playground', () => {
+	const cells = [{ name: 'load', lines: ['x <- 1', ''] }, { name: 'show', lines: ['print(x)'] }];
+	assert.equal(m.notebookFile(cells, 'rmd'), '```{r load}\nx <- 1\n```\n\n```{r show}\nprint(x)\n```\n');
+	assert.equal(m.notebookFile(cells, 'qmd'), '```{r}\n#| label: load\nx <- 1\n```\n\n```{r}\n#| label: show\nprint(x)\n```\n');
+	// the execution counts are the last runs of the session, a cell that did not run has none
+	const nb = JSON.parse(m.notebookFile(cells, 'ipynb', [0, 0]));
+	assert.deepEqual(nb.cells.map(c => [c.execution_count, c.source]), [[2, ['x <- 1']], [null, ['print(x)']]]);
+	const code = '## magic-r block 1\n## magic-r label load\nx <- 1\n## magic-r block 2\n## magic-r label show\nprint(x)\n'
+		+ '## magic-r request {"kind":"notebook","name":"nb","block":"load,show","session":"show","play":"qmd"}\n';
+	const [link] = m.playgroundTexts(code);
+	assert.match(link, /^\\mrFlowrPlayground\{nb-nb\}\{c=t[\w-]+&n=nb\.qmd\}$/);
+	assert.equal(Buffer.from(/c=t([\w-]+)/.exec(link)[1], 'base64url').toString(), m.notebookFile([{ name: 'load', lines: ['x <- 1'] }, { name: 'show', lines: ['print(x)'] }], 'qmd').trimEnd());
+	assert.deepEqual(m.playgroundTexts(code.replace(',"play":"qmd"', '')), []);
+});
+
+test('a notebook file: its R chunks or code cells, and the text between them', () => {
+	const rmd = '---\ntitle: x\n---\n# Data\n\nLoad `x`.\n\n```{r load, echo=FALSE}\nx <- 1\n```\n\n```{python}\nprint(1)\n```\n\n```{r}\n#| label: show:me\nprint(x)\n```\n';
+	assert.deepEqual(m.readNotebook(rmd, 'a.Rmd'), [{ text: '# Data\n\nLoad `x`.\n' }, { name: 'load', lines: ['x <- 1'] },
+		{ text: '\n```{python}\nprint(1)\n```\n' }, { name: 'show-me', lines: ['print(x)'] }]);
+	const ipynb = JSON.stringify({ cells: [{ cell_type: 'markdown', source: ['# Title'] }, { cell_type: 'code', execution_count: 3, source: ['x <- 1\n', 'y <- 2'] },
+		{ cell_type: 'code', execution_count: 1, source: 'x' }, { cell_type: 'code', execution_count: null, source: 'z' }] });
+	assert.deepEqual(m.readNotebook(ipynb, 'b.ipynb'), [{ text: '# Title' }, { name: 'cell1', lines: ['x <- 1', 'y <- 2'], count: 3 },
+		{ name: 'cell2', lines: ['x'], count: 1 }, { name: 'cell3', lines: ['z'] }]);
+	const tex = m.notebookTex({ name: 'nb', path: 'b.ipynb', env: 'mr' }, ipynb);
+	assert.match(tex, /^\\mrNotebookFileSession\{nb-cell2,nb-cell1\}\n\\mrNotebookHeading\{Title\}\n\\mrNameCell\{nb-cell1\}\{cell1\}\n\\begin\{mrcell\}\{nb-cell1\}\n\\begin\{mr\}\nx <- 1\ny <- 2\n\\end\{mr\}\n\\end\{mrcell\}\n/);
+	assert.match(m.notebookTex({ name: 'nb', path: 'a.Rmd', env: 'mr' }, '100% of `a_b`\n'), /^100\{\\char37\} of \\texttt\{a\{\\char95\}b\}\n$/);
+});
