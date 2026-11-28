@@ -1551,6 +1551,8 @@
       }
     \tl_gclear:N \g__mr_cellline_tl
     \str_if_eq:VnF \l__mr_nbplay_tl { cells } { \lstset { mrplayground = false } }
+    \bool_if:NT \l__mr_nbcompact_bool
+      { \lstset { everydisplay = { \def \lst@aboveskip { \mrcellcompactskip } \let \lst@belowskip \lst@aboveskip } } }
     \bool_lazy_all:nTF
       {
         { \str_if_eq_p:Vn \l__mr_nbplay_tl { notebook } } { ! \l__mr_nbbox_bool }
@@ -3149,6 +3151,7 @@
 \colorlet{mrcellframe}{black!25}
 \def\mr@cellframe#1{\mrCellStateColor{#1}{mrcellframe}}
 \def\mrcellnumberwidth{4.5mm}
+\def\mrcellcompactskip{0pt}
 % a run of a cell, its place in the session: #2 the number, #3 the color, starred the last run in the color of its state
 \NewDocumentCommand\mrCellRun{smm}{\IfBooleanTF{#1}{\mr@cellrun{#2}{#3}{white}{#3}}{\mr@cellrun{#2}{#3}{#3}{white}}}
 \def\mr@cellrun#1#2#3#4{\tikz[baseline=(r.base)]\node(r)[circle,draw=#2,text=#3,fill=#4,line width=.4pt,inner sep=0pt,
@@ -3187,7 +3190,7 @@
     overlay={\node[anchor=west,inner sep=1pt] at ([xshift=4pt]frame.north west) {\usebox\mr@celltagbox};},
     finish={\mr@cellcorner
       \node[anchor=north west,inner sep=0pt] at ([xshift=\mrPlayOffset,yshift=-2pt]frame.north east) {\mr@cellplay};}},
-  mr cell compact/.style={mr cell,before skip=5pt,after skip=0pt,top=-1pt,bottom=-2pt},
+  mr cell compact/.style={mr cell,before skip=4pt,after skip=0pt,top=0pt,bottom=-1pt},
   mr notebook/.style={enhanced,colback=white,colframe=black!30,coltitle=black,colbacktitle=black!5,
     fonttitle=\sffamily\bfseries\small,boxrule=.5pt,arc=2pt,left=2pt,right=4pt,top=5pt,bottom=4pt,
     lefthand ratio=.62,sidebyside gap=8pt,segmentation style={draw=none}},
