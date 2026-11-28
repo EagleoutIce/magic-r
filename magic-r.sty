@@ -1605,8 +1605,7 @@
   }
 \cs_new_protected:Npn \__mr_nb_status:n #1
   {
-    \cs_if_exist_use:cF { mr@nbstatus@ #1 } { \mrNotebookStatus { mrcellunknown } }
-      { \mrNotebookSummary {#1} }
+    \cs_if_exist_use:cF { mr@nbstatus@ #1 } { { \mdseries \scriptsize \mrNotebookSummary {#1} } }
   }
 % the graphs of the notebook (\mr@nbname), by its cells of the last run, next to each other where they fit
 % (for graph=top the width of the box, for graph=right \mrnotebookgraphwidth of it), else stacked, and no
@@ -1735,7 +1734,7 @@
 \NewDocumentCommand \mrNotebookTop { m m m }
   {
     \cs_gset:cpn { mr@nbtop@ #1 } { \mrNotebookVerdict {#2} {#3} }
-    \cs_gset:cpe { mr@nbstatus@ #1 } { \exp_not:N \mrNotebookStatus { \tl_if_blank:nTF {#2} { mrcelltop } { mrcellnottop } } }
+    \cs_gset:cpn { mr@nbstatus@ #1 } { \mrNotebookStatus {#2} {#3} }
   }
 \NewDocumentCommand \mrCellState { m m } { \cs_if_exist_use:cF { mr@nb@ #1 @ #2 } { \mr@nb@unknown { } } }
 \NewDocumentCommand \mrNotebookSummary { m } { \cs_if_exist_use:cF { mr@nbtop@ #1 } { \mr@nb@unknown { \mrNotebookUnknown } } }
@@ -1770,14 +1769,31 @@
       }
       { }
   }
-% how the header of a notebook box shows whether it runs top to bottom: #1 the color (mrcelltop, mrcellnottop,
-% mrcellunknown), #2 the text of \mrNotebookSummary
-\NewDocumentCommand \mrNotebookStatus { m m } { { \mdseries \scriptsize \textcolor {#1} {#2} } }
+% how the header of a notebook box shows whether it runs top to bottom: #1 the cells that do not (empty: it
+% does), #2 an order that runs; a check mark, else a cross and the cells
+\NewDocumentCommand \mrNotebookStatus { m m }
+  {
+    \tl_if_blank:nTF {#1}
+      { \mr@nbmark { mrcelltop } { (0,.55ex)--(.4ex,.1ex)--(1.1ex,1.2ex) } }
+      {
+        \mr@nbmark { mrcellnottop } { (0,.1ex)--(1ex,1.1ex)~(0,1.1ex)--(1ex,.1ex) } \,
+        { \mdseries \scriptsize \textcolor { mrcellnottop } { not~top~to~bottom:~ \__mr_nb_names:n {#1} } }
+      }
+  }
+% the cells 'a,b' by their names (\mrCellName)
+\cs_new_protected:Npn \__mr_nb_names:n #1
+  {
+    \seq_set_from_clist:Nn \l_tmpa_seq {#1}
+    \seq_set_map:NNn \l_tmpb_seq \l_tmpa_seq { \mrCellName {##1} }
+    \seq_use:Nn \l_tmpb_seq { ,~ }
+  }
+\cs_new_protected:Npn \mr@nbmark #1#2
+  { \tikz [ baseline = 0pt , line~width = 1.1pt , line~cap = round , line~join = round ] \draw [ #1 ] #2 ; }
 \NewDocumentCommand \mrNotebookVerdict { m m }
   {
     \tl_if_blank:nTF {#1}
       { runs~top~to~bottom }
-      { does~not~run~top~to~bottom~( \clist_use:nn {#1} { ,~ } ) \tl_if_blank:nF {#2} { ,~runs~as~ \clist_use:nn {#2} { ,~ } } }
+      { does~not~run~top~to~bottom~( \__mr_nb_names:n {#1} ) \tl_if_blank:nF {#2} { ,~runs~as~ \__mr_nb_names:n {#2} } }
   }
 
 % the key mrslice={criterion} dims every line flowR does not keep in the slice
