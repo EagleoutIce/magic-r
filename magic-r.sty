@@ -1492,11 +1492,12 @@
     numbers .choices:nn = { none , cell , continue , file } { \tl_set_eq:NN \l__mr_nbnumbers_tl \l_keys_choice_tl } ,
     play    .choices:nn = { notebook , cells , none } { \tl_set_eq:NN \l__mr_nbplay_tl \l_keys_choice_tl } ,
     style   .choices:nn = { rmd , qmd , ipynb } { \tl_set_eq:NN \l__mr_nbstyle_tl \l_keys_choice_tl } ,
-    graph   .choices:nn = { none , right , top } { \tl_set_eq:NN \l__mr_nbgraph_tl \l_keys_choice_tl } ,
+    graph   .choices:nn = { none , right , top , bottom } { \tl_set_eq:NN \l__mr_nbgraph_tl \l_keys_choice_tl } ,
   }
 \NewDocumentCommand \mrNotebookSetup { m } { \keys_set:nn { magic-r / notebook } {#1} }
 \mrNotebookSetup { numbers = cell , play = none , style = rmd , graph = none , draw = { graph , tree } }
 \legacy_if:nT { mr@playground } { \mrNotebookSetup { play = notebook } }
+\legacy_if:nT { mr@graphs } { \mrNotebookSetup { graph = bottom } }
 \exp_args:NV \mrNotebookSetup \mr@notebook
 % the notebook the cells that follow belong to, its keys, how many cells it has, and their next line
 \tl_new:N \g__mr_nb_tl
@@ -3163,6 +3164,7 @@
     lefthand ratio=.62,sidebyside gap=8pt,segmentation style={draw=none}},
   mr notebook none/.style={mr notebook},
   mr notebook right/.style={mr notebook,sidebyside,sidebyside align=top seam},
-  mr notebook top/.style={mr notebook,before upper={\mr@nbgraphs\medskip}}}
+  mr notebook top/.style={mr notebook,before upper={\mr@nbgraphs\medskip}},
+  mr notebook bottom/.style={mr notebook,after upper={\par\medskip\mr@nbgraphs}}}
 \fi
 \endinput
