@@ -846,15 +846,15 @@ the answers read \mrNotebookUnknown.
   the notebook runs top to bottom, \cmd[flowr]{mrNotebookRuns}\TT{\{name\}} the session, and
   \cmd[flowr]{mrNameCell}\TT{\{a\}\{\textbackslash(C\_1\textbackslash)\}} how a cell is named.
 \item \cmd[flowr]{mrCellGraph}\TT{\{a,b,c\}} draws what the cells read of each other, \cmd[flowr]{mrCellOrderTree}\TT{\{a,b,c\}}
-  the orders they run in (a bold cell ends an order that runs all of them).
+  the orders they run in, each a path from the start dot (a bold cell ends an order that runs all of them).
 \end{description}
 The keys, also for all notebooks with \cmd{mrNotebookSetup}\TT{\{keys\}} or the package option \TT{notebook=\{keys\}}:
 \begin{description}
 \item \key[flowr]{session} the order the cells ran in, \key{title} the title of the box.
 \item \key{numbers}\TT{=cell} numbers each cell from 1, \TT{continue} on from cell to cell, \TT{file} by the lines of the file
   (the default of \cmd{mrNotebookFile}), \TT{none} not at all. \key{compact} draws tighter cells.
-\item \key{graph}\TT{=none} puts the cell graph and the order tree to the \TT{right} of the cells or on \TT{top},
-  \key{draw}\TT{=\{graph,tree\}} which of the two.
+\item \key{graph}\TT{=bottom} (with the option \TT{graphs}, else \TT{none}) puts the cell graph and the order tree below
+  the cells, \TT{right} or \TT{top} puts them there, and \key{draw}\TT{=\{graph,tree\}} picks which of the two.
 \item \key[flowr]{play}\TT{=notebook} gives the box a button into flowR's playground, \TT{cells} gives one to each cell,
   and \TT{none} leaves it out. \key[flowr]{style}\TT{=rmd|qmd|ipynb} is the file it opens.
 \end{description}
@@ -863,7 +863,7 @@ How it looks can be redefined:
 \item the colors \TT{mrcellstale}, \TT{mrcelledited}, \TT{mrcelloutoforder}, \TT{mrcellrepeated}, \TT{mrcellmissing},
   \TT{mrcellnottop}, \TT{mrcelltop}, \TT{mrcellunknown}, and \TT{mrcellruns} with \TT{\textbackslash colorlet},
 \item the badge of a state \cmd{mrCellBadge}\TT{\{color\}\{text\}}, a run \cmd{mrCellRun}\TT{\{number\}\{color\}} (starred
-  for the last one), the header \cmd{mrNotebookStatus}\TT{\{color\}\{text\}} and \cmd{mrNotebookFileTitle}\TT{\{title\}\{file\}},
+  for the last one), the header \cmd{mrNotebookStatus}\TT{\{cells\}\{order\}} and \cmd{mrNotebookFileTitle}\TT{\{title\}\{file\}},
   and \cmd{mrNotebookUnknown},
 \item the \TT{tcolorbox} styles \TT{mr cell}, \TT{mr cell compact}, and \TT{mr notebook}.
 \end{description}
@@ -906,7 +906,7 @@ The same answers as text:
 
 \subsubsection*{Compact, with the graphs at the right}
 \TT{show} reads what only \TT{make} below it provides, so the notebook does not run top to bottom.
-The header says so, next to the button.
+The header says so with a cross and the cell, where a notebook that runs top to bottom has a check mark.
 \begin{latex}
 \begin{mrnotebook}[title=Order,session={make,show},
     compact,numbers=none,graph=right]{order}
@@ -961,11 +961,13 @@ The title is the \TT{title:} of the front matter or the first heading, and the n
 \mrNotebookFile[style=qmd]{scores}{examples/notebook.Rmd}
 \end{latex}
 \mrNotebookFile[style=qmd]{scores}{examples/notebook.Rmd}
+\noindent\begin{minipage}{\linewidth}
 A Jupyter notebook brings its session along, the order of its execution counts. Here \TT{cell2} ran first and failed.
 \begin{latex}
 \mrNotebookFile[compact]{growth}{examples/notebook.ipynb}
 \end{latex}
 \mrNotebookFile[compact]{growth}{examples/notebook.ipynb}
+\end{minipage}
 
 \section{Computing with R}\label{sec:r}
 \needsr{} With the option \TT{eval}, one \TT{Rscript} answers all queries of a run at its end
