@@ -2308,46 +2308,50 @@ export function prefixLines(prefix) {
 /** the links of the listings that ask for one (no flowR needed): \mrFlowrPlayground{name}{hash} */
 export function playgroundTexts(code) {
 	const { blocks, requests } = parseCode(code);
-	return requests.filter(r => r.kind === 'playground' && /^[\w.:-]+$/.test(String(r.name))).flatMap(r => {
-		// the code with its indentation, which magic-r writes to a file of its own, else as flowR gets it
-		const b = blockOf(blocks, r.block);
-		const lines = sideLines(r) ?? b?.lines;
-		const marks = [].concat(r.marks ?? []).map(c => criterion(c, lines ?? [])).filter(c => /^\d+(:\d+|@.+)?$/.test(c));
-		if(!lines) {
-			return [];
+	return requests.filter(r => /^[\w.:-]+$/.test(String(r.name))).flatMap(r => r.kind === 'playground' ? listingPlayground(r, blocks)
+		: r.kind === 'notebook' && r.play ? notebookPlayground(r, blocks) : []);
+}
+
+/** the link of a listing into the playground, with its marks, the packages it attaches, and the files it runs after */
+function listingPlayground(r, blocks) {
+	// the code with its indentation, which magic-r writes to a file of its own, else as flowR gets it
+	const b = blockOf(blocks, r.block);
+	const lines = sideLines(r) ?? b?.lines;
+	const marks = [].concat(r.marks ?? []).map(c => criterion(c, lines ?? [])).filter(c => /^\d+(:\d+|@.+)?$/.test(c));
+	if(!lines) {
+		return [];
+	}
+	// the packages the listing attaches without showing it (key mrlibrary) come first, the marks move down
+	const libs = [].concat(r.library ?? []).map(String).filter(p => /^[A-Za-z][A-Za-z0-9.]*$/.test(p))
+		.filter(p => !lines.some(l => new RegExp(`\\b(library|require)\\(\\s*["']?${p.replace(/\./g, '\\.')}["']?\\s*[,)]`).test(l)));
+	// files of mrsource and listings of mrinclude ('<name>.R') are files of their own, run first;
+	// mrprefix comes before the listing
+	const files = [];
+	const add = (name, ls) => {
+		if(files.some(f => f.name === name && f.lines.join('\n') === ls.join('\n'))) {
+			return;
 		}
-		// the packages the listing attaches without showing it (key mrlibrary) come first, the marks move down
-		const libs = [].concat(r.library ?? []).map(String).filter(p => /^[A-Za-z][A-Za-z0-9.]*$/.test(p))
-			.filter(p => !lines.some(l => new RegExp(`\\b(library|require)\\(\\s*["']?${p.replace(/\./g, '\\.')}["']?\\s*[,)]`).test(l)));
-		// files of mrsource and listings of mrinclude ('<name>.R') are files of their own, run first;
-		// mrprefix comes before the listing
-		const files = [];
-		const add = (name, ls) => {
-			if(files.some(f => f.name === name && f.lines.join('\n') === ls.join('\n'))) {
-				return;
-			}
-			let unique = name;
-			for(let k = 2; files.some(f => f.name === unique); k++) {
-				unique = name.replace(/(\.[^.]*)?$/, `-${k}$1`);
-			}
-			files.push({ name: unique, lines: ls });
-		};
-		const sources = x => (x?.sources ?? []).forEach(f => add(String(f.name), f.lines));
-		sources(b);
-		for(const n of [].concat(r.include ?? []).map(String)) {
-			const inc = blockOf(blocks, n);
-			if(inc) {
-				sources(inc);
-				add(`${n}.R`, sideLines({ file: r.file, part: inc.id }) ?? inc.lines);
-			}
+		let unique = name;
+		for(let k = 2; files.some(f => f.name === unique); k++) {
+			unique = name.replace(/(\.[^.]*)?$/, `-${k}$1`);
 		}
-		const pre = [...libs.map(p => `library(${p})`), ...prefixLines(r.prefix)];
-		const shifted = marks.map(c => c.replace(/^\d+/, n => String(Number(n) + pre.length)));
-		// the cursor on the first criterion: the page opens on its slice
-		const at = shifted.map(c => place(c, [...pre, ...lines])).find(Boolean);
-		return [`\\mrFlowrPlayground{${r.name}}{${playgroundHash([...pre, ...lines], shifted, at?.join(':'), files,
-			/^[\w.-]+$/.test(String(r.main ?? '')) ? String(r.main) : undefined)}}`];
-	});
+		files.push({ name: unique, lines: ls });
+	};
+	const sources = x => (x?.sources ?? []).forEach(f => add(String(f.name), f.lines));
+	sources(b);
+	for(const n of [].concat(r.include ?? []).map(String)) {
+		const inc = blockOf(blocks, n);
+		if(inc) {
+			sources(inc);
+			add(`${n}.R`, sideLines({ file: r.file, part: inc.id }) ?? inc.lines);
+		}
+	}
+	const pre = [...libs.map(p => `library(${p})`), ...prefixLines(r.prefix)];
+	const shifted = marks.map(c => c.replace(/^\d+/, n => String(Number(n) + pre.length)));
+	// the cursor on the first criterion: the page opens on its slice
+	const at = shifted.map(c => place(c, [...pre, ...lines])).find(Boolean);
+	return [`\\mrFlowrPlayground{${r.name}}{${playgroundHash([...pre, ...lines], shifted, at?.join(':'), files,
+		/^[\w.-]+$/.test(String(r.main ?? '')) ? String(r.main) : undefined)}}`];
 }
 
 const REQUESTS = {
@@ -2406,6 +2410,131 @@ export function notebookTexts(r, answer) {
 	return [...names.map((n, i) => `\\mrNotebookCell{${r.name}}{${n}}{${states.get(i)?.state ?? ''}}{${texText(top(i))}}{${texText(why(states.get(i)))}}{${runs(i)}}`),
 		...session.map((c, k) => `\\mrNotebookRun{${r.name}}{${name(c)}}{${session.lastIndexOf(c) === k ? states.get(c)?.state ?? '' : ''}}`),
 		`\\mrNotebookTop{${r.name}}{${[...failing.keys()].map(name).join(',')}}{${failing.size > 0 ? order.map(name).join(',') : ''}}`];
+}
+
+/** the requests that need flowR's cell-order query */
+const CELL_KINDS = new Set(['notebook', 'cell-graph', 'cell-orders']);
+
+/** whether a flowR answers a query at all: older ones print no answer for a type they do not know */
+export function knowsQuery(flowr, query, dir) {
+	fs.writeFileSync(path.join(dir, 'probe.R'), 'x <- 1\n');
+	try {
+		return Boolean(flowr.exec([flowr.query([query], dir, 'probe.R')], dir)[0]);
+	} catch{
+		return false;
+	}
+}
+
+export const NOTEBOOK_STYLES = { rmd: 'Rmd', qmd: 'qmd', ipynb: 'ipynb' };
+
+/**
+ * The cells of a notebook ({ name, lines }) as one file of a style: R Markdown chunks '{r name}', Quarto
+ * chunks with the name as '#| label:', or a Jupyter notebook whose execution counts are the last runs of
+ * the session (indices of the cells, in the order they ran)
+ */
+export function notebookFile(cells, style, session = []) {
+	cells = cells.map(c => ({ ...c, lines: c.lines.slice(0, c.lines.findLastIndex(l => l.trim()) + 1) }));
+	const fence = c => style === 'rmd' ? ['```{r ' + c.name + '}', ...c.lines, '```'] : ['```{r}', `#| label: ${c.name}`, ...c.lines, '```'];
+	if(style !== 'ipynb') {
+		return cells.map(c => fence(c).join('\n')).join('\n\n') + '\n';
+	}
+	const count = i => session.lastIndexOf(i) >= 0 ? session.lastIndexOf(i) + 1 : null;
+	return JSON.stringify({
+		cells: cells.map((c, i) => ({ cell_type: 'code', execution_count: count(i), metadata: { name: c.name }, outputs: [],
+			source: c.lines.map((l, k) => k < c.lines.length - 1 ? l + '\n' : l) })),
+		metadata: { kernelspec: { display_name: 'R', language: 'R', name: 'ir' }, language_info: { name: 'R' } },
+		nbformat: 4, nbformat_minor: 5
+	}, null, 1) + '\n';
+}
+
+/** the link of a notebook that asks for one (key play): all its cells as one file of its style */
+function notebookPlayground(r, blocks) {
+	const cells = String(r.block ?? '').split(',').map(n => ({ name: n.trim(), block: blockOf(blocks, n.trim()) }));
+	if(!NOTEBOOK_STYLES[r.play] || cells.some(c => !c.block)) {
+		return [];
+	}
+	const indented = b => b.lines.map((l, i) => ' '.repeat(b.indent?.[i] ?? 0) + l);
+	const text = notebookFile(cells.map(c => ({ name: c.name, lines: indented(c.block) })), r.play, notebookSession({ ...r, files: cells }));
+	return [`\\mrFlowrPlayground{nb-${r.name}}{${playgroundHash(text.split('\n'), [], undefined, [], `${r.name}.${NOTEBOOK_STYLES[r.play]}`)}}`];
+}
+
+/**
+ * The parts of a notebook file in order, as flowR reads them: its R chunks ('{r label, ...}', options
+ * '#| label: x' in their first lines) or the code cells of a Jupyter notebook, each { name, lines,
+ * count } (the execution count), and the text between them, { text }
+ */
+export function readNotebook(content, file) {
+	const label = (lines, fallback) => /^#\|\s*label:\s*(\S+)/.exec(lines.find(l => /^#\|\s*label:/.test(l)) ?? '')?.[1] ?? fallback;
+	const code = (lines, k, fallback, count) => ({ name: label(lines, fallback ?? `cell${k}`).replace(/[^\w.-]/g, '-'),
+		lines: lines.filter(l => !/^#\|/.test(l)), ...typeof count === 'number' ? { count } : {} });
+	if(/\.ipynb$/i.test(file)) {
+		let cells = [];
+		try {
+			cells = JSON.parse(content).cells ?? [];
+		} catch{ /* no notebook */ }
+		const lines = c => [].concat(c.source ?? []).join('').replace(/\n$/, '').split('\n');
+		let k = 0;
+		return cells.map(c => c.cell_type === 'code' ? code(lines(c), ++k, undefined, c.execution_count) : { text: lines(c).join('\n') });
+	}
+	const parts = [], body = content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').split(/\r?\n/);
+	let text = [], chunk, k = 0;
+	for(const line of body) {
+		const open = /^(`{3,})\s*\{[rR](?:[\s,]([^}]*))?\}\s*$/.exec(line);
+		if(chunk && line.trim() === chunk.fence) {
+			parts.push(code(chunk.lines, ++k, chunk.label));
+			chunk = undefined;
+		} else if(chunk) {
+			chunk.lines.push(line);
+		} else if(open) {
+			parts.push({ text: text.join('\n') });
+			text = [];
+			chunk = { fence: open[1], lines: [], label: /^\s*([^\s,=]+)\s*(?:,|$)/.exec(open[2] ?? '')?.[1] };
+		} else {
+			text.push(line);
+		}
+	}
+	parts.push({ text: text.join('\n') });
+	return parts.filter(p => p.lines || p.text.trim());
+}
+
+/** text of a notebook for TeX: paragraphs, headings bold, `code` as \texttt */
+function notebookProse(text) {
+	const esc = s => s.replace(/[\\{}$&#^_%~]/g, c => `{\\char${c.charCodeAt(0)}}`);
+	const inline = s => esc(s).replace(/`([^`]+)`/g, '\\texttt{$1}');
+	return text.trim().split(/\n\s*\n/).map(p => {
+		const h = /^#+\s+(.*)$/.exec(p.trim());
+		return h ? `\\mrNotebookHeading{${inline(h[1])}}` : inline(p.trim());
+	}).join('\n\n');
+}
+
+/**
+ * A notebook file as TeX for \mrNotebookFile (request kind 'notebook-file'): its text, and its code cells as
+ * mrcell around a listing of the environment r.env, named '<notebook>-<label>'; a Jupyter notebook gives
+ * the session by its execution counts
+ */
+export function notebookTex(r, content) {
+	const parts = readNotebook(content, r.path), id = c => `${r.name}-${c.name}`;
+	const ran = parts.filter(p => p.count !== undefined).sort((a, b) => a.count - b.count);
+	return [ran.length ? `\\mrNotebookFileSession{${ran.map(id).join(',')}}` : '',
+		...parts.map(p => p.lines ? [`\\mrNameCell{${id(p)}}{${esc(p.name)}}`, `\\begin{mrcell}{${id(p)}}`, `\\begin{${r.env}}`, ...p.lines, `\\end{${r.env}}`, '\\end{mrcell}'].join('\n')
+			: notebookProse(p.text))].filter(Boolean).join('\n') + '\n';
+	function esc(s) {
+		return s.replace(/[_#%&$]/g, c => `\\${c}`);
+	}
+}
+
+/** the TeX of the notebook files of the document, \jobname.mr-nb-<name>.tex beside its code */
+export function writeNotebookFiles(input, requests) {
+	const job = input.replace(/\.mr\.R$/, '');
+	for(const r of requests.filter(r => r.kind === 'notebook-file' && /^[\w.-]+$/.test(String(r.name)) && /^\w+$/.test(String(r.env)))) {
+		let content;
+		try {
+			content = fs.readFileSync(path.resolve(path.dirname(input), String(r.path)), 'utf8');
+		} catch{
+			content = undefined;
+		}
+		writeAtomic(`${job}.mr-nb-${r.name}.tex`, content === undefined ? `\\mrNotebookFileMissing{${texText(r.path)}}\n` : notebookTex(r, content));
+	}
 }
 
 /**
@@ -2880,8 +3009,15 @@ export function requestTexts(repl, requests, blocks, dir, opts = {}, todo = plan
 		const failed = plan.cmds.length ? plan.finish(each(plan.cmds)) : [];
 		const alone = failed.length ? each(requestCommands(flowr, failed, dir)) : [];
 		failed.forEach((t, i) => alone[i] === undefined ? plan.got.set(t, undefined) : plan.keep(t, alone[i]));
+		// a flowR without the cell-order query says so once, not for every notebook
+		const answer = t => got.get(t) ?? plan.got.get(t);
+		const lacks = mine.some(t => CELL_KINDS.has(t.r.kind) && !answer(t)) && !knowsQuery(flowr, { type: 'cell-order', cells: [{ from: 1, to: 1 }] }, dir);
+		if(lacks) {
+			out.push(`\\mrFlowrLacks{cell-order}{${texMessage(flowr.describe())}}`);
+			mine = mine.filter(t => !CELL_KINDS.has(t.r.kind));
+		}
 		mine.forEach(t => {
-			const a = got.get(t) ?? plan.got.get(t);
+			const a = answer(t);
 			// a slice holds its criterion: an empty one (older flowR, criteria that match nothing) failed
 			const why = !a ? 'flowR gave no answer' : answerError(a) ?? (t.r.kind === 'slice' && sliceLines(a).length === 0 ? 'its criteria match nothing' : undefined);
 			if(why) {
@@ -3409,7 +3545,8 @@ export async function documentText(backend, code, opts, dir) {
 			answered = [...requestTexts(backend, requests, blocks, dir, opts, todo ?? planRequests(requests, blocks, dir), early),
 				...sessionTexts(backend, requests, dir)];
 		} catch(e) {
-			answered = [`\\mrFlowrRequestsFailed{${texMessage(e.message)}}`];
+			answered = [`\\mrFlowrRequestsFailed{${texMessage(e.message)}}`,
+				...requests.some(r => CELL_KINDS.has(r.kind)) ? [`\\mrFlowrLacks{cell-order}{${texMessage(e.message)}}`] : []];
 		}
 	}
 	return [
@@ -3443,8 +3580,9 @@ export async function documentCommand(opts, [input, output]) {
 	} catch(e) {
 		text = `\\mrFlowrStatus{failed}{${texMessage(e.message)}}\n`;
 	}
-	// links into the playground need no flowR
+	// links into the playground and notebook files need no flowR
 	writeAtomic(output, text + playgroundTexts(code).map(t => t + '\n').join(''));
+	writeNotebookFiles(input, parseCode(code).requests);
 	if(opts.cleanup !== false) {
 		staleSideFiles(input).forEach(f => fs.rmSync(f, { force: true }));
 	}
