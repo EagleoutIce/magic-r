@@ -3156,27 +3156,34 @@
       }
   }
 \ExplSyntaxOff
-% the corner of a cell, its state and runs on its frame (set before the box, as the runs are pictures of their
-% own), nothing where it has neither; the name in its margin shrunk to fit
+% the corner of a cell, its state and runs on its frame, and the name of a compact cell (set before the box, as
+% the runs are pictures of their own and the frame leaves a gap for them); the name in its margin shrunk to fit
 \newsavebox\mr@cellbox
-\def\mr@cellsetcorner{\sbox\mr@cellbox{\mrCellState{\mr@nbname}{\mr@cellname}\mr@cellrunmarks}}
-\def\mr@cellcorner{\ifdim\wd\mr@cellbox>\z@\mr@onframe{east}{[xshift=-4pt]frame.north east}{\usebox\mr@cellbox}\fi}
-% #3 on the top line of the frame of a cell at #2 (anchor #1), the line cleared under it, but nothing around
-\def\mr@onframe#1#2#3{\path node[anchor=#1,inner sep=1pt](mr-on) at (#2) {\phantom{#3}};
-  \fill[white] (mr-on.west|-frame.north) rectangle (mr-on.east|-interior.north);
-  \node[inner sep=1pt] at (mr-on.center) {#3};}
+\newsavebox\mr@celltagbox
+\def\mr@cellsetcorner{\sbox\mr@cellbox{\mrCellState{\mr@nbname}{\mr@cellname}\mr@cellrunmarks}%
+  \sbox\mr@celltagbox{\scriptsize\sffamily\mrCellName{\mr@cellname}}}
+\def\mr@cellcorner{\ifdim\wd\mr@cellbox>\z@
+  \node[anchor=east,inner sep=1pt] at ([xshift=-4pt]frame.north east) {\usebox\mr@cellbox};\fi}
+% the frame without its top line where #1 (rectangles) lies: the gap of the corner and of the name of a compact cell
+\def\mr@cutframe#1{\begin{scope}[even odd rule]\clip ([shift={(-2pt,-2pt)}]frame.south west) rectangle
+  ([shift={(2pt,2pt)}]frame.north east) #1;\tcb@drawframe@path\end{scope}}
+\def\mr@gapcorner{\ifdim\wd\mr@cellbox>\z@ ([xshift=-\the\dimexpr\wd\mr@cellbox+7pt\relax,yshift=2pt]frame.north east)
+  rectangle ([xshift=-3pt,yshift=-3pt]frame.north east)\fi}
+\def\mr@gapname{([xshift=3pt,yshift=2pt]frame.north west)
+  rectangle ([xshift=\the\dimexpr\wd\mr@celltagbox+7pt\relax,yshift=-3pt]frame.north west)}
 \newsavebox\mr@cellnamebox
 \def\mr@cellmargin{\sbox\mr@cellnamebox{\mrCellName{\mr@cellname}}\ifdim\wd\mr@cellnamebox>\dimexpr\mr@gutter-2mm\relax
   \resizebox{\dimexpr\mr@gutter-2mm\relax}{!}{\usebox\mr@cellnamebox}\else\usebox\mr@cellnamebox\fi}
 \tcbset{mr cell/.style={enhanced,colback=black!2,colframe=\mr@cellframe{\mrCellStateName{\mr@nbname}{\mr@cellname}},
     boxrule=.5pt,leftrule=1.6pt,arc=1.5pt,left=3pt,right=3pt,top=0pt,bottom=-1pt,
-    enlarge left by=\mr@gutter,width=\linewidth-\mr@gutter,before skip=6pt,after skip=4pt,
+    enlarge left by=\mr@gutter,width=\linewidth-\mr@gutter,before skip=6pt,after skip=4pt,frame code={\mr@cutframe\mr@gapcorner},
     overlay={\node[anchor=north east,font=\footnotesize\sffamily,inner sep=0pt]
       at ([xshift=-1.6mm,yshift=-3pt]frame.north west) {\mr@cellmargin};},
     finish={\mr@cellcorner
       \node[anchor=north west,inner sep=0pt] at ([xshift=\mrPlayOffset,yshift=-2pt]frame.north east) {\mr@cellplay};}},
   mr cell compact/.style={mr cell,before skip=5pt,after skip=0pt,top=-1pt,bottom=-2pt,
-    overlay={\mr@onframe{west}{[xshift=4pt]frame.north west}{\scriptsize\sffamily\mrCellName{\mr@cellname}}}},
+    frame code={\mr@cutframe{\mr@gapcorner\mr@gapname}},
+    overlay={\node[anchor=west,inner sep=1pt] at ([xshift=4pt]frame.north west) {\usebox\mr@celltagbox};}},
   mr notebook/.style={enhanced,colback=white,colframe=black!30,coltitle=black,colbacktitle=black!5,
     fonttitle=\sffamily\bfseries\small,boxrule=.5pt,arc=2pt,left=2pt,right=4pt,top=5pt,bottom=4pt,
     lefthand ratio=.62,sidebyside gap=8pt,segmentation style={draw=none}},
