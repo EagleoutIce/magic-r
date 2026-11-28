@@ -1,0 +1,50 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+============================================================
+TEST: notebook and cells
+\g__mr_nbcells_demo_int=\count...
+\g__mr_nbline_demo_int=\count...
+LABEL nb:demo: macro:->demo
+CREF: macro:->[mrnotebook][1][]demo
+LABEL cell:demo:a: macro:->1
+CREF: macro:->[mrcell][1][]1
+TARGET: mr.2.x
+TARGET: mr.u.2@x.1
+TARGET: mr.l.2@1@x@1
+TARGET: mr.c.2@1@1
+COPY: <-
+LABEL mine: macro:->\mrCellName {b}
+CREF: macro:->[mrcell][2][]\mrCellName {b}
+TARGET: mr.3.y
+TARGET: mr.u.3@y.1
+TARGET: mr.l.3@1@y@1
+TARGET: mr.c.3@1@1
+COPY: <-
+INTERNAL: mr.2.x
+TARGET: mr.u.3@x.1
+TARGET: mr.l.3@1@x@1
+TARGET: mr.c.3@1@6
+LABEL cell:demo:c: macro:->3
+CREF: macro:->[mrcell][3][]3
+TARGET: mr.4.z
+TARGET: mr.u.4@z.1
+TARGET: mr.l.4@1@z@1
+TARGET: mr.c.4@1@1
+COPY: <-
+============================================================
+TEST 1: cleveref names
+============================================================
+cell/Notebook
+============================================================
+\g__mr_nbcells_plain_int=\count...
+\g__mr_nbline_plain_int=\count...
+LABEL other: macro:->plain
+CREF: macro:->[mrnotebook][2][]plain
+============================================================
+TEST: keys
+LABEL o:x: macro:->1
+CREF: macro:->[mrcell][4][]1
+INTERNAL: mr.2.x
+TARGET: mr.u.5@x.1
+TARGET: mr.l.5@1@x@1
+TARGET: mr.c.5@1@1

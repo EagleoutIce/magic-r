@@ -1,0 +1,45 @@
+% The labels of notebooks and their cells for \ref and \cref.
+\input{regression-test}
+\documentclass{article}
+\usepackage[database=testlinks,flowr=off,notebooks]{magic-r}
+\usepackage{cleveref}
+\usepackage{mrtest}
+\mrNameCell{b}{B}
+\begin{document}
+\WarmUp
+\START
+\makeatletter
+% the boxes are dropped, so the labels are shown, not written
+\def\label#1{\typeout{LABEL #1: \meaning\@currentlabel}\typeout{CREF: \meaning\cref@currentlabel}}
+% a notebook nb:name, its cells cell:name:cell shown by their number, or by their name with \mrNameCell
+\BeginBox{notebook and cells}
+\begin{mrnotebook}{demo}
+\begin{mrcell}{a}
+\begin{mr}
+x <- 1
+\end{mr}
+\end{mrcell}
+\begin{mrcell}[label=mine]{b}
+\begin{mr}
+y <- x
+\end{mr}
+\end{mrcell}
+\end{mrnotebook}
+\begin{mrcell}[demo]{c}
+\begin{mr}
+z <- 1
+\end{mr}
+\end{mrcell}
+\EndBox
+\TEST{cleveref names}{\typeout{\csname cref@mrcell@name\endcsname/\csname Cref@mrnotebook@name\endcsname}}
+% the keys label and cell label, and a cell named <notebook>-x as x
+\mrNotebook[label=other,cell label=o:]{plain}{plain-x}
+\BeginBox{keys}
+\begin{mrcell}[plain]{plain-x}
+\begin{mr}
+x
+\end{mr}
+\end{mrcell}
+\EndBox
+\makeatother
+\END
