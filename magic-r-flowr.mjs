@@ -2474,12 +2474,16 @@ function notebookPlayground(r, blocks) {
 /**
  * The parts of a notebook file in order, as flowR reads them: its R chunks ('{r label, ...}', options
  * '#| label: x' in their first lines) or the code cells of a Jupyter notebook, each { name, lines,
- * count } (the execution count), and the text between them, { text }
+ * count } (the execution count) with the line its code starts at in an Rmd or qmd (line), and the text
+ * between them, { text }
  */
 export function readNotebook(content, file) {
-	const label = (lines, fallback) => /^#\|\s*label:\s*(\S+)/.exec(lines.find(l => /^#\|\s*label:/.test(l)) ?? '')?.[1] ?? fallback;
-	const code = (lines, k, fallback, count) => ({ name: label(lines, fallback ?? `cell${k}`).replace(/[^\w.-]/g, '-'),
-		lines: lines.filter(l => !/^#\|/.test(l)), ...typeof count === 'number' ? { count } : {} });
+	const code = (lines, k, fallback, extra) => {
+		const options = lines.findIndex(l => !/^#\|/.test(l)), skip = options < 0 ? lines.length : options;
+		const label = lines.slice(0, skip).map(l => /^#\|\s*label:\s*(\S+)/.exec(l)?.[1]).find(Boolean);
+		return { name: (label ?? fallback ?? `cell${k}`).replace(/[^\w.-]/g, '-'), lines: lines.slice(skip),
+			...extra?.line === undefined ? extra : { line: extra.line + skip } };
+	};
 	if(/\.ipynb$/i.test(file)) {
 		let cells = [];
 		try {
@@ -2487,21 +2491,26 @@ export function readNotebook(content, file) {
 		} catch{ /* no notebook */ }
 		const lines = c => [].concat(c.source ?? []).join('').replace(/\n$/, '').split('\n');
 		let k = 0;
-		return cells.map(c => c.cell_type === 'code' ? code(lines(c), ++k, undefined, c.execution_count) : { text: lines(c).join('\n') });
+		return cells.map(c => c.cell_type === 'code'
+			? code(lines(c), ++k, undefined, typeof c.execution_count === 'number' ? { count: c.execution_count } : undefined)
+			: { text: lines(c).join('\n') });
 	}
-	const parts = [], body = content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').split(/\r?\n/);
+	const all = content.split(/\r?\n/), front = all[0] === '---' ? all.indexOf('---', 1) + 1 : 0;
+	const parts = [];
 	let text = [], chunk, k = 0;
-	for(const line of body) {
+	for(const [i, line] of all.entries()) {
 		const open = /^(`{3,})\s*\{[rR](?:[\s,]([^}]*))?\}\s*$/.exec(line);
-		if(chunk && line.trim() === chunk.fence) {
-			parts.push(code(chunk.lines, ++k, chunk.label));
+		if(i < front) {
+			continue;
+		} else if(chunk && line.trim() === chunk.fence) {
+			parts.push(code(chunk.lines, ++k, chunk.label, { line: chunk.line }));
 			chunk = undefined;
 		} else if(chunk) {
 			chunk.lines.push(line);
 		} else if(open) {
 			parts.push({ text: text.join('\n') });
 			text = [];
-			chunk = { fence: open[1], lines: [], label: /^\s*([^\s,=]+)\s*(?:,|$)/.exec(open[2] ?? '')?.[1] };
+			chunk = { fence: open[1], lines: [], line: i + 2, label: /^\s*([^\s,=]+)\s*(?:,|$)/.exec(open[2] ?? '')?.[1] };
 		} else {
 			text.push(line);
 		}
@@ -2510,30 +2519,44 @@ export function readNotebook(content, file) {
 	return parts.filter(p => p.lines || p.text.trim());
 }
 
+/** the title of a notebook file: the title of its YAML front matter, else its first heading '# title' */
+export function notebookTitle(content, parts) {
+	const yaml = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content)?.[1] ?? '';
+	const unquote = s => s.trim().replace(/^(["'])(.*)\1$/, '$2');
+	const title = /^title:(.*)$/m.exec(yaml)?.[1];
+	return title === undefined ? firstHeading(parts) : unquote(title);
+}
+
+const firstHeading = parts => /^#\s+(.*?)\s*$/m.exec(parts.find(p => p.text !== undefined && /^#\s/m.test(p.text))?.text ?? '')?.[1];
+
 /** text of a notebook for TeX: paragraphs, headings bold, `code` as \texttt */
 function notebookProse(text) {
-	const esc = s => s.replace(/[\\{}$&#^_%~]/g, c => `{\\char${c.charCodeAt(0)}}`);
-	const inline = s => esc(s).replace(/`([^`]+)`/g, '\\texttt{$1}');
+	const inline = s => texProse(s).replace(/`([^`]+)`/g, '\\texttt{$1}');
 	return text.trim().split(/\n\s*\n/).map(p => {
 		const h = /^#+\s+(.*)$/.exec(p.trim());
 		return h ? `\\mrNotebookHeading{${inline(h[1])}}` : inline(p.trim());
 	}).join('\n\n');
 }
 
+const texProse = s => s.replace(/[\\{}$&#^_%~]/g, c => `{\\char${c.charCodeAt(0)}}`);
+
 /**
- * A notebook file as TeX for \mrNotebookFile (request kind 'notebook-file'): its text, and its code cells as
- * mrcell around a listing of the environment r.env, named '<notebook>-<label>'; a Jupyter notebook gives
- * the session by its execution counts
+ * A notebook file as TeX for \mrNotebookFile (request kind 'notebook-file'): \mrNotebookFileHead with its title and,
+ * for a Jupyter notebook, the session by its execution counts, its text without the heading that is its title, and
+ * its code cells as mrcell around a listing of the environment r.env, named '<notebook>-<label>', each after
+ * \mrCellLine with the line its code starts at in the file
  */
 export function notebookTex(r, content) {
-	const parts = readNotebook(content, r.path), id = c => `${r.name}-${c.name}`;
-	const ran = parts.filter(p => p.count !== undefined).sort((a, b) => a.count - b.count);
-	return [ran.length ? `\\mrNotebookFileSession{${ran.map(id).join(',')}}` : '',
-		...parts.map(p => p.lines ? [`\\mrNameCell{${id(p)}}{${esc(p.name)}}`, `\\begin{mrcell}{${id(p)}}`, `\\begin{${r.env}}`, ...p.lines, `\\end{${r.env}}`, '\\end{mrcell}'].join('\n')
-			: notebookProse(p.text))].filter(Boolean).join('\n') + '\n';
-	function esc(s) {
-		return s.replace(/[_#%&$]/g, c => `\\${c}`);
+	const parts = readNotebook(content, r.path), id = c => `${r.name}-${c.name}`, title = notebookTitle(content, parts);
+	const first = parts.find(p => p.text !== undefined && firstHeading([p]) !== undefined);
+	if(first && firstHeading([first]) === title) {
+		first.text = first.text.replace(/^#\s.*$/m, '');
 	}
+	const ran = parts.filter(p => p.count !== undefined).sort((a, b) => a.count - b.count);
+	const cell = p => [`\\mrNameCell{${id(p)}}{${texProse(p.name)}}`, ...p.line ? [`\\mrCellLine{${p.line}}`] : [],
+		`\\begin{mrcell}{${id(p)}}`, `\\begin{${r.env}}`, ...p.lines, `\\end{${r.env}}`, '\\end{mrcell}'];
+	return [`\\mrNotebookFileHead{${title === undefined ? '' : texProse(title)}}{${ran.map(id).join(',')}}`,
+		...parts.map(p => p.lines ? cell(p).join('\n') : notebookProse(p.text)), '\\mrNotebookFileEnd'].filter(Boolean).join('\n') + '\n';
 }
 
 /** the TeX of the notebook files of the document, \jobname.mr-nb-<name>.tex beside its code */

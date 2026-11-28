@@ -1489,7 +1489,7 @@
     draw    .clist_set:N = \l__mr_nbdraw_clist ,
     compact .bool_set:N = \l__mr_nbcompact_bool ,
     compact .default:n = true ,
-    numbers .choices:nn = { none , cell , continue } { \tl_set_eq:NN \l__mr_nbnumbers_tl \l_keys_choice_tl } ,
+    numbers .choices:nn = { none , cell , continue , file } { \tl_set_eq:NN \l__mr_nbnumbers_tl \l_keys_choice_tl } ,
     play    .choices:nn = { notebook , cells , none } { \tl_set_eq:NN \l__mr_nbplay_tl \l_keys_choice_tl } ,
     style   .choices:nn = { rmd , qmd , ipynb } { \tl_set_eq:NN \l__mr_nbstyle_tl \l_keys_choice_tl } ,
     graph   .choices:nn = { none , right , top } { \tl_set_eq:NN \l__mr_nbgraph_tl \l_keys_choice_tl } ,
@@ -1544,9 +1544,11 @@
     \lstset { mrname = #2 }
     \str_case:Vn \l__mr_nbnumbers_tl
       {
-        { none } { \lstset { numbers = none } }
+        { none } { \legacy_if_set_true:n { mr@nonumbers } }
         { continue } { \exp_args:Ne \lstset { firstnumber = \int_use:c { g__mr_nbline_ #1 _int } } }
+        { file } { \tl_if_empty:NF \g__mr_cellline_tl { \exp_args:Ne \lstset { firstnumber = \g__mr_cellline_tl } } }
       }
+    \tl_gclear:N \g__mr_cellline_tl
     \str_if_eq:VnF \l__mr_nbplay_tl { cells } { \lstset { mrplayground = false } }
     \bool_lazy_all:nTF
       {
@@ -1559,6 +1561,12 @@
       { \bool_if:NTF \l__mr_nbcompact_bool { \str_if_eq:VnTF \l__mr_nbnumbers_tl { none } { 0pt } { \mrcellnumberwidth } } { \mrcellgutter } }
   }
 \dim_new:N \mr@gutter
+% the style of the listings (xlistings) sets their numbers, so a cell takes them away after it
+\legacy_if_gset_false:n { mr@nonumbers }
+\lst@AddToHook { Init } { \legacy_if:nT { mr@nonumbers } { \cs_set_eq:NN \lst@PlaceNumber \prg_do_nothing: } }
+% \mrCellLine{13}: the code of the next cell starts at line 13 of its file, for the key numbers=file
+\tl_new:N \g__mr_cellline_tl
+\NewDocumentCommand \mrCellLine { m } { \tl_gset:Nn \g__mr_cellline_tl {#1} }
 \bool_new:N \l__mr_nbbox_bool
 \cs_new_protected:Npn \__mr_cell_end:n #1 { \int_gset:cn { g__mr_nbline_ #1 _int } { \value { lstnumber } } }
 \NewDocumentEnvironment { mrcell } { O { \g__mr_nb_tl } m }
@@ -1601,25 +1609,39 @@
     \group_end:
   }
 % \mrNotebookFile[keys]{name}{file}: a notebook from a file (.Rmd, .qmd, .ipynb) as mrnotebook, its code
-% cells as mrcell, the text between them as text; the script writes it as \jobname.mr-nb-<name>.tex
+% cells as mrcell, the text between them as text; the script writes it as \jobname.mr-nb-<name>.tex, which
+% starts with \mrNotebookFileHead{title}{session} and ends with \mrNotebookFileEnd
+\tl_new:N \g__mr_nbfile_tl
 \NewDocumentCommand \mrNotebookFile { O { } m m }
   {
     \file_if_exist:nTF {#3}
       {
         \__mr_request:nnnn { notebook-file } {#2} { }
           { , ~ "path":" \file_full_name:n {#3} ", ~ "md5":" \file_mdfive_hash:n {#3} ", ~ "env":" \mrLanguage " }
-        \begin { mrnotebook } [ title = \texttt { \tl_to_str:n {#3} } , #1 ] {#2}
-        \file_if_exist_input:nF { \c_sys_jobname_str .mr-nb- #2 .tex } { \mr@r@pending }
-        \end { mrnotebook }
+        \tl_gset:Nn \g__mr_nbfile_tl { {#2} {#3} {#1} }
+        \file_if_exist_input:nF { \c_sys_jobname_str .mr-nb- #2 .tex }
+          { \mrNotebookFileHead { } { } \mr@r@pending \mrNotebookFileEnd }
       }
       { \msg_warning:nnn { magic-r } { notebook-file } {#3} }
   }
 \msg_new:nnn { magic-r } { notebook-file } { The~notebook~file~'#1'~is~not~there. }
 % what the script writes for a notebook file it could not read
 \NewDocumentCommand \mrNotebookFileMissing { m } { \msg_warning:nnn { magic-r } { notebook-file } {#1} }
-% the session of a Jupyter notebook by its execution counts, unless the key session gives one
-\NewDocumentCommand \mrNotebookFileSession { m }
-  { \cs_gset:cpe { mr@nbkeys@ \g__mr_nb_tl } { session = {#1} , \exp_not:v { mr@nbkeys@ \g__mr_nb_tl } } }
+% the box of a notebook file: #1 its title (empty: none), #2 the session of a Jupyter notebook by its execution
+% counts, unless the key session gives one; the file numbers the lines unless the key numbers does
+\NewDocumentCommand \mrNotebookFileHead { m m } { \exp_after:wN \__mr_nbfile_head:nnnnn \g__mr_nbfile_tl {#1} {#2} }
+\cs_new_protected:Npn \__mr_nbfile_head:nnnnn #1#2#3#4#5
+  {
+    \use:e
+      {
+        \exp_not:N \begin { mrnotebook } [ numbers = file , title = { \exp_not:n { \mrNotebookFileTitle {#4} } { \tl_to_str:n {#2} } } ,
+          \tl_if_blank:nF {#5} { session = { \exp_not:n {#5} } , } \exp_not:n {#3} ] { \exp_not:n {#1} }
+      }
+  }
+\NewDocumentCommand \mrNotebookFileEnd { } { \end { mrnotebook } }
+% how the box of a notebook file names it: #1 its title, #2 its file
+\NewDocumentCommand \mrNotebookFileTitle { m m }
+  { \tl_if_blank:nTF {#1} { \texttt {#2} } { #1 \enspace { \mdseries \scriptsize \ttfamily #2 } } }
 \NewDocumentCommand \mrNotebookHeading { m } { \par\smallskip\textbf{#1}\par }
 % without the cell-order query (an older flowR, none, flowr=off) the answers are unknown, not pending
 \bool_new:N \g__mr_nb_unknown_bool

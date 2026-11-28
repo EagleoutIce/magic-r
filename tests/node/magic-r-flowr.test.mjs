@@ -1394,13 +1394,15 @@ test('the cells of a notebook as one Rmd, qmd, or Jupyter file for the playgroun
 
 test('a notebook file: its R chunks or code cells, and the text between them', () => {
 	const rmd = '---\ntitle: x\n---\n# Data\n\nLoad `x`.\n\n```{r load, echo=FALSE}\nx <- 1\n```\n\n```{python}\nprint(1)\n```\n\n```{r}\n#| label: show:me\nprint(x)\n```\n';
-	assert.deepEqual(m.readNotebook(rmd, 'a.Rmd'), [{ text: '# Data\n\nLoad `x`.\n' }, { name: 'load', lines: ['x <- 1'] },
-		{ text: '\n```{python}\nprint(1)\n```\n' }, { name: 'show-me', lines: ['print(x)'] }]);
+	assert.deepEqual(m.readNotebook(rmd, 'a.Rmd'), [{ text: '# Data\n\nLoad `x`.\n' }, { name: 'load', lines: ['x <- 1'], line: 9 },
+		{ text: '\n```{python}\nprint(1)\n```\n' }, { name: 'show-me', lines: ['print(x)'], line: 18 }]);
+	// the title is that of the front matter, the heading stays; the lines of a cell are those of the file
+	assert.match(m.notebookTex({ name: 'nb', path: 'a.Rmd', env: 'mr' }, rmd), /^\\mrNotebookFileHead\{x\}\{\}\n\\mrNotebookHeading\{Data\}\n[^]*\\mrCellLine\{9\}\n\\begin\{mrcell\}\{nb-load\}[^]*\\mrNotebookFileEnd\n$/);
 	const ipynb = JSON.stringify({ cells: [{ cell_type: 'markdown', source: ['# Title'] }, { cell_type: 'code', execution_count: 3, source: ['x <- 1\n', 'y <- 2'] },
 		{ cell_type: 'code', execution_count: 1, source: 'x' }, { cell_type: 'code', execution_count: null, source: 'z' }] });
 	assert.deepEqual(m.readNotebook(ipynb, 'b.ipynb'), [{ text: '# Title' }, { name: 'cell1', lines: ['x <- 1', 'y <- 2'], count: 3 },
 		{ name: 'cell2', lines: ['x'], count: 1 }, { name: 'cell3', lines: ['z'] }]);
 	const tex = m.notebookTex({ name: 'nb', path: 'b.ipynb', env: 'mr' }, ipynb);
-	assert.match(tex, /^\\mrNotebookFileSession\{nb-cell2,nb-cell1\}\n\\mrNotebookHeading\{Title\}\n\\mrNameCell\{nb-cell1\}\{cell1\}\n\\begin\{mrcell\}\{nb-cell1\}\n\\begin\{mr\}\nx <- 1\ny <- 2\n\\end\{mr\}\n\\end\{mrcell\}\n/);
-	assert.match(m.notebookTex({ name: 'nb', path: 'a.Rmd', env: 'mr' }, '100% of `a_b`\n'), /^100\{\\char37\} of \\texttt\{a\{\\char95\}b\}\n$/);
+	assert.match(tex, /^\\mrNotebookFileHead\{Title\}\{nb-cell2,nb-cell1\}\n\\mrNameCell\{nb-cell1\}\{cell1\}\n\\begin\{mrcell\}\{nb-cell1\}\n\\begin\{mr\}\nx <- 1\ny <- 2\n\\end\{mr\}\n\\end\{mrcell\}\n/);
+	assert.match(m.notebookTex({ name: 'nb', path: 'a.Rmd', env: 'mr' }, '100% of `a_b`\n'), /^\\mrNotebookFileHead\{\}\{\}\n100\{\\char37\} of \\texttt\{a\{\\char95\}b\}\n/);
 });
