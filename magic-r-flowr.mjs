@@ -1250,11 +1250,11 @@ export function layout(nodes, edges, { up = false, gap = 0.22, vgap = 0.2, char 
 	[...byPos, ...points].forEach(n => rows[layer.get(n.id)].push(n));
 	// stadiums and hexagons need room for their round and pointed ends
 	// the start of the orders of a notebook is a dot
-	const width = n => n.point ? 0.1 : n.kind === 'nbstart' ? 0.18 : ({ use: 0.1, value: 0.2, fcall: 0.08, entry: 0.2, exit: 0.2, branch: 0.25, cgmain: 0.2, cgbuiltin: 0.1 }[n.kind] ?? 0)
-		+ Math.max(0.45, Math.max(...n.label.map(l => l.length)) * char + 0.26
+	const width = n => n.point ? 0.1 : n.kind === 'nbstart' ? 0.12 : ({ use: 0.1, value: 0.2, fcall: 0.08, entry: 0.2, exit: 0.2, branch: 0.25, cgmain: 0.2, cgbuiltin: 0.1 }[n.kind] ?? 0)
+		+ Math.max(0.45, Math.max(n.chars ?? 0, ...n.label.map(l => l.length)) * char + 0.26
 		+ (n.note === undefined ? 0 : String(n.note).length * 0.09 + 0.08) + (n.line === undefined ? 0 : String(n.line).length * 0.09 + 0.22),
 		(n.builtin ?? '').length * 0.09 + 0.3);
-	const height = n => n.point ? 0 : n.kind === 'nbstart' ? 0.18 : n.label.length * 0.34 + 0.2 + (n.builtin ? 0.24 : 0);
+	const height = n => n.point ? 0 : n.kind === 'nbstart' ? 0.12 : n.label.length * 0.34 + 0.2 + (n.builtin ? 0.24 : 0);
 	// the order: sweeps down and up, each sorts a layer by the mean place of its neighbors in the other ones
 	const rank = new Map();
 	const rerank = () => rows.forEach(row => row.forEach((n, i) => rank.set(n.id, i / Math.max(1, row.length - 1))));
@@ -1664,6 +1664,8 @@ export function cellOrderTree(name, answer, opts = {}) {
 		return undefined;
 	}
 	const names = (opts.files ?? []).map(f => f.name), count = res.cells?.length ?? names.length;
+	// all cells as wide as the widest
+	const chars = Math.max(0, ...res.orders.flat().map(cell => (names[cell] ?? String(cell + 1)).length));
 	const nodes = [{ id: 'run', kind: 'nbstart', label: [''], pos: -1 }], edges = [], known = new Set(['run']);
 	for(const order of res.orders) {
 		let parent = 'run';
@@ -1671,7 +1673,7 @@ export function cellOrderTree(name, answer, opts = {}) {
 			const id = `o${order.slice(0, depth + 1).join('-')}`;
 			if(!known.has(id)) {
 				known.add(id);
-				nodes.push({ id, kind: depth === count - 1 ? 'nbdone' : 'nbcell', label: [names[cell] ?? String(cell + 1)], cell: names[cell], pos: nodes.length });
+				nodes.push({ id, kind: depth === count - 1 ? 'nbdone' : 'nbcell', label: [names[cell] ?? String(cell + 1)], cell: names[cell], chars, pos: nodes.length });
 				edges.push({ from: parent, to: id, kind: 'then' });
 			}
 			parent = id;
