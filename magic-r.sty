@@ -894,7 +894,7 @@
   mr cgcall/.style={}, mr forces/.style={densely dashed,draw=mrg-call!55}, mr then/.style={},
   mr edge label/.style={font=\ttfamily\tiny,fill=white,inner sep=.6pt,outer sep=.6pt},
   mr group/.style={draw=gray!35,fill=gray!3,rounded corners=4pt,inner sep=7pt},
-  mr group label/.style={font=\ttfamily\tiny,text=gray!70!black,inner sep=2pt},
+  mr group label/.style={font=\sffamily\scriptsize,text=gray!70!black,fill=white,inner sep=1pt},
   mr legend/.style={draw=gray!35,fill=gray!4,rounded corners=3pt,inner sep=3pt,font=\ttfamily\tiny,
     align=left}}
 \fi
@@ -964,8 +964,8 @@
   }
 \ExplSyntaxOff
 % a frame around the vertices of a file of a graph of several listings (#1 its name, #2 the vertices)
-\newcommand\mrGraphGroup[2]{\begin{pgfonlayer}{background}\node[mr group,fit=#2](mr-g){};
-  \node[mr group label,anchor=south west] at (mr-g.north west) {\mrCellName{#1}};\end{pgfonlayer}}
+\newcommand\mrGraphGroup[2]{\begin{pgfonlayer}{background}\node[mr group,fit=#2](mr-g){};\end{pgfonlayer}
+  \node[mr group label,anchor=west] at ([xshift=4pt]mr-g.north west) {\mrCellName{#1}};}
 % [#1] the width the layout gives the vertex (cm), so that edges end on it
 \newcommand\mrGraphNode[6][0]{\global\expandafter\let\csname mr@gl@#5\endcsname\@empty
   \node[mr node,minimum width=#1cm,mr #5] (mr-#2) at (#3cm,#4cm) {#6};\mr@gbars{#5}{mr-#2}}

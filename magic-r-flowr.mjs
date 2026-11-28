@@ -1173,7 +1173,7 @@ const shorten = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
  * is above the target instead (control flows down). nodes: {id, label (lines), kind, pos},
  * edges: {from, to}.
  */
-export function layout(nodes, edges, { up = false, gap = 0.22, vgap = 0.2, char = 0.12 } = {}) {
+export function layout(nodes, edges, { up = false, gap = 0.22, vgap = 0.2, char = 0.12, pad = 0 } = {}) {
 	const ids = new Set(nodes.map(n => n.id));
 	const live = edges.filter(e => ids.has(e.from) && ids.has(e.to) && e.from !== e.to);
 	// down: from a node to the ones below it (what reads a definition, what control flows to)
@@ -1397,8 +1397,8 @@ export function layout(nodes, edges, { up = false, gap = 0.22, vgap = 0.2, char 
 		const h = Math.max(0, ...row.map(height));
 		row.forEach(n => y.set(n.id, top - h / 2));
 		// a gap that edges only cross straight needs room for their tips, one with runs sideways also
-		// room above and below them
-		top -= h + Math.max(vgap, runs[d] ? 0.34 + 0.09 * (runs[d] - 1) : 0);
+		// room above and below them, and pad for the frames of files
+		top -= h + pad + Math.max(vgap, runs[d] ? 0.34 + 0.09 * (runs[d] - 1) : 0);
 	});
 	// places on a grid of 0.01 cm, as the picture gets them, so that what is in line stays in line
 	const placed = byPos.map(n => ({ ...n, x: round(x.get(n.id)), y: round(y.get(n.id)), layer: layer.get(n.id), w: width(n), h: height(n) }));
@@ -1564,12 +1564,12 @@ export function graphText(name, nodes, edges) {
 		const yOf = (n, side) => n.y + (side === 'north' ? 1 : -1) * (n.h ?? 0.5) / 2;
 		lines.push([[xs[0], yOf(p.from, p.sideS)], ...pts, [xs.at(-1), yOf(p.to, p.sideE)]]);
 	}
-	// a frame around the nodes of each file, with its name
+	// a frame around the nodes of each file, its name above the edges
 	const frames = (nodes.files ?? []).map((f, k) => {
 		const mine = nodes.filter(n => n.file === k);
 		return mine.length ? `\\mrGraphGroup{${texText(f)}}{${mine.map(n => `(mr-${n.id})`).join('')}}` : '';
 	});
-	return `\\mrFlowrGraph{${name}}{${ns.join('')}${frames.join('')}${legendText(nodes, edges, lines)}}{${es.join('')}}`;
+	return `\\mrFlowrGraph{${name}}{${ns.join('')}${legendText(nodes, edges, lines)}}{${es.join('')}${frames.join('')}}`;
 }
 
 export const LEGEND_NAMES = { cgmain: 'top level', cgfun: 'function', cgbuiltin: 'R fn', vdef: 'definition', fdef: 'function', use: 'use', value: 'value', fcall: 'call', entry: 'entry',
@@ -1642,7 +1642,7 @@ export function dataflowGraph(name, answer, lines, opts = {}) {
 			}
 		}
 	}
-	const placed = layout(withLines(nodes, opts), edges, opts);
+	const placed = layout(withLines(nodes, opts), edges, opts.files?.length ? { pad: 0.5, ...opts } : opts);
 	placed.files = opts.files?.map(f => f.name);
 	return graphText(name, placed, edges);
 }
