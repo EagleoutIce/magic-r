@@ -23,7 +23,7 @@ TEST 4: did not run
 TEST 5: verdict
 ============================================================
 > \box...=
-\hbox(7.5+2.5)x241.88936
+\hbox(7.5+2.5)x251.88934
 .\OT1/cmr/m/n/10 d
 .\OT1/cmr/m/n/10 o
 .\kern0.27779
@@ -70,12 +70,15 @@ TEST 5: verdict
 .\OT1/cmr/m/n/10 C
 .\OT1/cmr/m/n/10 1
 .\OT1/cmr/m/n/10 ,
+.\glue 3.33333 plus 2.08331 minus 0.88889
 .\OT1/cmr/m/n/10 C
 .\OT1/cmr/m/n/10 2
 .\OT1/cmr/m/n/10 ,
+.\glue 3.33333 plus 2.08331 minus 0.88889
 .\OT1/cmr/m/n/10 C
 .\OT1/cmr/m/n/10 4
 .\OT1/cmr/m/n/10 ,
+.\glue 3.33333 plus 2.08331 minus 0.88889
 .\OT1/cmr/m/n/10 C
 .\OT1/cmr/m/n/10 3
 ! OK.
@@ -263,3 +266,32 @@ TARGET: mr.u.4@w.1
 TARGET: mr.l.4@1@w@1
 TARGET: mr.c.4@1@1
 NUMBER: 5
+\g__mr_nbcells_file_int=\count...
+\g__mr_nbline_file_int=\count...
+============================================================
+TEST: file numbers
+TARGET: mr.5.x
+TARGET: mr.u.5@x.1
+TARGET: mr.l.5@1@x@1
+TARGET: mr.c.5@1@1
+COPY: <-
+NUMBER: 14
+============================================================
+TEST 10: runs
+============================================================
+BADGE: mrcellnottop / not top to bottom
+BADGE: mrcelloutoforder / out of order
+RUN: 3 / mrcellruns
+RUN: last 5 / mrcellnottop
+============================================================
+============================================================
+TEST 11: no runs, no corner
+============================================================
+CORNER: 0.0pt
+============================================================
+============================================================
+TEST 12: status
+============================================================
+STATUS: mrcellnottop
+STATUS: mrcellunknown
+============================================================
