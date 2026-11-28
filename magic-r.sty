@@ -1621,7 +1621,18 @@
 \box_new:N \l__mr_nbtop_box
 \box_new:N \l__mr_nbbottom_box
 \box_new:N \l__mr_nbright_box
-\cs_new_protected:Npn \mr@nbgraphs #1 { \par { \centering \noindent \box_use:c { l__mr_nb #1 _box } \par } }
+\cs_new_protected:Npn \mr@nbgraphs #1
+  {
+    \str_if_eq:nnT {#1} { right } { \__mr_nb_fit: }
+    \par { \centering \noindent \box_use:c { l__mr_nb #1 _box } \par }
+  }
+% the graphs at the right (in the lower part) no higher than the cells (the upper part)
+\cs_new_protected:Npn \__mr_nb_fit:
+  {
+    \dim_set:Nn \l_tmpa_dim { \box_ht_plus_dp:c { tcb@upperbox } }
+    \dim_compare:nNnT { \box_ht_plus_dp:N \l__mr_nbright_box } > { \l_tmpa_dim }
+      { \hbox_set:Nn \l__mr_nbright_box { \resizebox* { ! } { \l_tmpa_dim } { \box_use:N \l__mr_nbright_box } } }
+  }
 \def \mrnotebookgraphwidth { .45 }
 \cs_new_protected:Npn \__mr_nb_graphs:n #1
   {
