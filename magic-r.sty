@@ -1575,8 +1575,10 @@
     \bool_if:NTF \l__mr_nbcompact_bool { \begin { tcolorbox } [ mr~cell~compact ] } { \begin { tcolorbox } [ mr~cell ] }
   }
   { \end { tcolorbox } \__mr_cell_end:n { \mr@nbname } }
-% \begin{mrnotebook}[keys]{name} cells \end{mrnotebook}: a notebook in a box with a title, its cells
-% the mrcell in it, and (key graph) its cell graph and order tree (key draw) right of it or on top
+% \begin{mrnotebook}[keys]{name} cells \end{mrnotebook}: a notebook in a box with a title, whether it runs
+% top to bottom, its cells the mrcell in it, and (key graph) its cell graph and order tree (key draw) right of
+% it or on top
+\box_new:N \l__mr_nbgraphs_box
 \NewDocumentEnvironment { mrnotebook } { O { } m }
   {
     \__mr_nb_start:nn {#2} {#1}
@@ -1584,29 +1586,65 @@
     \tl_if_empty:NT \l__mr_nbtitle_tl { \tl_set:Nn \l__mr_nbtitle_tl {#2} }
     \def \mr@nbname {#2}
     \bool_set_true:N \l__mr_nbbox_bool
-    \str_if_eq:VnT \l__mr_nbplay_tl { notebook } { \tl_put_right:Nn \l__mr_nbtitle_tl { \hfill \mrNotebookPlay {#2} } }
-    \use:e { \exp_not:N \begin { tcolorbox } [ mr~notebook~ \l__mr_nbgraph_tl , title = \exp_not:V \l__mr_nbtitle_tl ] }
+    \tl_put_right:Nn \l__mr_nbtitle_tl { \hfill \__mr_nb_status:n {#2} }
+    \str_if_eq:VnT \l__mr_nbplay_tl { notebook } { \tl_put_right:Nn \l__mr_nbtitle_tl { \enspace \mrNotebookPlay {#2} } }
+    \str_if_eq:VnF \l__mr_nbgraph_tl { none } { \__mr_nb_graphs: }
+    \use:e
+      {
+        \exp_not:N \begin { tcolorbox } [ mr~notebook~ \l__mr_nbgraph_tl , title = \exp_not:V \l__mr_nbtitle_tl
+          \str_if_eq:VnT \l__mr_nbgraph_tl { right } { , righthand~width = \dim_use:N \box_wd:N \l__mr_nbgraphs_box } ]
+      }
   }
   {
-    \str_if_eq:VnT \l__mr_nbgraph_tl { right } { \tcblower \mr@nbgraphs { \par \medskip } }
+    \str_if_eq:VnT \l__mr_nbgraph_tl { right } { \tcblower \mr@nbgraphs }
     \end { tcolorbox }
     \__mr_nb_request:ne {#2} { \clist_use:cn { g__mr_nbcells_ #2 _clist } { , } }
     \__mr_aux:e { \token_to_str:N \mr@nbcells {#2} { \clist_use:cn { g__mr_nbcells_ #2 _clist } { , } } }
   }
-% the graphs of the notebook (\mr@nbname), by its cells of the last run, #1 between them
-\cs_new_protected:Npn \mr@nbcells #1#2 { \cs_gset:cpn { mr@nbcells@ #1 } {#2} }
-\cs_new_protected:Npn \mr@nbgraphs #1
+\cs_new_protected:Npn \__mr_nb_status:n #1
   {
-    \group_begin:
-    \centering
-    \cs_if_exist:cTF { mr@nbcells@ \mr@nbname }
+    \cs_if_exist_use:cF { mr@nbstatus@ #1 } { \mrNotebookStatus { mrcellunknown } }
+      { \mrNotebookSummary {#1} }
+  }
+% the graphs of the notebook (\mr@nbname), by its cells of the last run, next to each other where they fit
+% (for graph=top the width of the box, for graph=right \mrnotebookgraphwidth of it), else stacked, and no
+% wider than that
+\cs_new_protected:Npn \mr@nbcells #1#2 { \cs_gset:cpn { mr@nbcells@ #1 } {#2} }
+\cs_new_protected:Npn \mr@nbgraphs { \par { \centering \noindent \box_use:N \l__mr_nbgraphs_box \par } }
+\def \mrnotebookgraphwidth { .45 }
+\cs_new_protected:Npn \__mr_nb_graphs:
+  {
+    \dim_set:Nn \l_tmpa_dim
+      { \str_if_eq:VnTF \l__mr_nbgraph_tl { right } { \mrnotebookgraphwidth \linewidth } { \linewidth - 12pt } }
+    \hbox_set:Nn \l_tmpa_box { \__mr_nb_graph:nn { graph } { \mrCellGraph } }
+    \hbox_set:Nn \l_tmpb_box { \__mr_nb_graph:nn { tree } { \mrCellOrderTree } }
+    \bool_lazy_or:nnTF
+      { \dim_compare_p:nNn { \box_wd:N \l_tmpa_box } = { 0pt } } { \dim_compare_p:nNn { \box_wd:N \l_tmpb_box } = { 0pt } }
+      { \hbox_set:Nn \l__mr_nbgraphs_box { \box_use:N \l_tmpa_box \box_use:N \l_tmpb_box } }
       {
-        \clist_if_in:NnT \l__mr_nbdraw_clist { graph } { \exp_args:Nv \mrCellGraph { mr@nbcells@ \mr@nbname } }
-        \clist_if_in:NnT \l__mr_nbdraw_clist { tree } { #1 \exp_args:Nv \mrCellOrderTree { mr@nbcells@ \mr@nbname } }
+        \dim_compare:nNnTF { \box_wd:N \l_tmpa_box + \box_wd:N \l_tmpb_box + 1em } > { \l_tmpa_dim }
+          {
+            \hbox_set:Nn \l__mr_nbgraphs_box
+              {
+                \vbox:n
+                  {
+                    \dim_set:Nn \hsize { \dim_max:nn { \box_wd:N \l_tmpa_box } { \box_wd:N \l_tmpb_box } }
+                    \centering \box_use:N \l_tmpa_box \par \medskip \box_use:N \l_tmpb_box \par
+                  }
+              }
+          }
+          {
+            \hbox_set:Nn \l__mr_nbgraphs_box
+              { \( \vcenter { \box_use:N \l_tmpa_box } \) \hspace { 1em } \( \vcenter { \box_use:N \l_tmpb_box } \) }
+          }
       }
-      { \mr@r@pending }
-    \par
-    \group_end:
+    \dim_compare:nNnT { \box_wd:N \l__mr_nbgraphs_box } > { \l_tmpa_dim }
+      { \hbox_set:Nn \l__mr_nbgraphs_box { \resizebox { \l_tmpa_dim } { ! } { \box_use:N \l__mr_nbgraphs_box } } }
+  }
+\cs_new_protected:Npn \__mr_nb_graph:nn #1#2
+  {
+    \clist_if_in:NnT \l__mr_nbdraw_clist {#1}
+      { \cs_if_exist:cTF { mr@nbcells@ \mr@nbname } { \exp_args:Nv #2 { mr@nbcells@ \mr@nbname } } { \mr@r@pending } }
   }
 % \mrNotebookFile[keys]{name}{file}: a notebook from a file (.Rmd, .qmd, .ipynb) as mrnotebook, its code
 % cells as mrcell, the text between them as text; the script writes it as \jobname.mr-nb-<name>.tex, which
@@ -1693,16 +1731,20 @@
 \NewExpandableDocumentCommand \mrCellStateName { m m } { \cs_if_exist_use:c { mr@nbstate@ #1 @ #2 } }
 \NewExpandableDocumentCommand \mrCellRuns { m m } { \cs_if_exist_use:c { mr@nbruns@ #1 @ #2 } }
 \NewDocumentCommand \mrNotebookTop { m m m }
-  { \cs_gset:cpn { mr@nbtop@ #1 } { \mrNotebookVerdict {#2} {#3} } }
+  {
+    \cs_gset:cpn { mr@nbtop@ #1 } { \mrNotebookVerdict {#2} {#3} }
+    \cs_gset:cpe { mr@nbstatus@ #1 } { \exp_not:N \mrNotebookStatus { \tl_if_blank:nTF {#2} { mrcelltop } { mrcellnottop } } }
+  }
 \NewDocumentCommand \mrCellState { m m } { \cs_if_exist_use:cF { mr@nb@ #1 @ #2 } { \mr@nb@unknown { } } }
 \NewDocumentCommand \mrNotebookSummary { m } { \cs_if_exist_use:cF { mr@nbtop@ #1 } { \mr@nb@unknown { \mrNotebookUnknown } } }
 % the color of a state, for its frame, badge and step of the runs: \mrCellStateColor{state}{when it has none};
 % each state has a color of its own to redefine with \colorlet (\colorlet{mrcellstale}{blue}), darker than
 % mrwarning so that it reads on white
+\definecolor{mrfine}{HTML}{40A02B}
 \colorlet{mrcellwarning}{mrwarning!70!black}
 \colorlet{mrcellstale}{mrcellwarning}\colorlet{mrcelledited}{mrcellwarning}\colorlet{mrcelloutoforder}{mrcellwarning}
 \colorlet{mrcellrepeated}{mrcellwarning}\colorlet{mrcellmissing}{mrerror}\colorlet{mrcellnottop}{mrerror}
-\colorlet{mrcellunknown}{black!60}\colorlet{mrcellruns}{black!60}
+\colorlet{mrcelltop}{mrfine!70!black}\colorlet{mrcellunknown}{black!60}\colorlet{mrcellruns}{black!60}
 \cs_gset:cpn { mr@cellcolor@stale } { mrcellstale }
 \cs_gset:cpn { mr@cellcolor@edited } { mrcelledited }
 \cs_gset:cpn { mr@cellcolor@out~of~order } { mrcelloutoforder }
@@ -1711,7 +1753,6 @@
 \cs_gset:cpn { mr@cellcolor@not~top~to~bottom } { mrcellnottop }
 \NewExpandableDocumentCommand \mrCellStateColor { m m } { \cs_if_exist_use:cF { mr@cellcolor@ #1 } {#2} }
 % how the states show, to redefine: #1 state, #2 what it reads of cells below, #3 why
-\definecolor{mrfine}{HTML}{40A02B}
 \NewDocumentCommand \mrCellBadge { m m }
   { \textcolor{#1}{\sffamily\scriptsize\bfseries \, #2 \,} }
 \NewDocumentCommand \mrCellBadges { m m m }
@@ -1727,11 +1768,14 @@
       }
       { }
   }
+% how the header of a notebook box shows whether it runs top to bottom: #1 the color (mrcelltop, mrcellnottop,
+% mrcellunknown), #2 the text of \mrNotebookSummary
+\NewDocumentCommand \mrNotebookStatus { m m } { { \mdseries \scriptsize \textcolor {#1} {#2} } }
 \NewDocumentCommand \mrNotebookVerdict { m m }
   {
     \tl_if_blank:nTF {#1}
       { runs~top~to~bottom }
-      { does~not~run~top~to~bottom~(#1) \tl_if_blank:nF {#2} { ,~runs~as~#2 } }
+      { does~not~run~top~to~bottom~( \clist_use:nn {#1} { ,~ } ) \tl_if_blank:nF {#2} { ,~runs~as~ \clist_use:nn {#2} { ,~ } } }
   }
 
 % the key mrslice={criterion} dims every line flowR does not keep in the slice
@@ -3094,6 +3138,6 @@
     lefthand ratio=.62,sidebyside gap=8pt,segmentation style={draw=none}},
   mr notebook none/.style={mr notebook},
   mr notebook right/.style={mr notebook,sidebyside,sidebyside align=top seam},
-  mr notebook top/.style={mr notebook,before upper={\mr@nbgraphs{\hfill}\medskip}}}
+  mr notebook top/.style={mr notebook,before upper={\mr@nbgraphs\medskip}}}
 \fi
 \endinput
