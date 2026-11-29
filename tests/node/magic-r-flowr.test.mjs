@@ -1210,6 +1210,16 @@ test('an exact version switches flowR: docker image of that tag, else npm of tha
 	assert.equal(first.argv[1], path.join(pkg, '@eagleoutice/flowr/cli/flowr.js'));
 	assert.equal(first.home(tmp()), path.join(cache, 'flowr', '2.15.9'));
 	assert.deepEqual(names({ requireVersion: '2.15.9' }), ['node', 'web']);
+	// a bound takes the installed versions that satisfy it, the newest first
+	const cli = v => path.join(cache, 'flowr', v, 'node_modules', '@eagleoutice', 'flowr', 'cli', 'flowr.js');
+	for(const v of ['2.17.14', '2.9.1']) {
+		fs.mkdirSync(path.dirname(cli(v)), { recursive: true });
+		fs.writeFileSync(cli(v), '');
+	}
+	assert.deepEqual(m.npmVersions(cache), ['2.17.14', '2.15.9', '2.9.1']);
+	const bound = req => withEnv({ PATH: '', MAGIC_R_FLOWR: '' }, () => m.backends({ cache, requireVersion: req })).map(b => b.argv?.[1] ?? b.name);
+	assert.deepEqual(bound('>=2.15'), [cli('2.17.14'), cli('2.15.9'), 'web']);
+	assert.deepEqual(bound('<2.16'), [cli('2.15.9'), cli('2.9.1'), 'web']);
 	// flowR parsing with tree-sitter runs in its secure mode (no R, no network, no clipboard), with R not
 	assert.equal(new m.Repl('node', ['flowr'], { engine: 'lax' }).env().FLOWR_SECURE_MODE, '1');
 	assert.equal(new m.Repl('node', ['flowr'], { engine: 'tree-sitter' }).env().FLOWR_SECURE_MODE, '1');

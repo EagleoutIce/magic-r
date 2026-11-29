@@ -3422,6 +3422,12 @@ export function backends(opts) {
 			if(argv) {
 				out.push(new Repl('node', argv, { timeout, engine: opts.engine, cache }));
 			}
+			// for a bound ('>=2.17'), the versions installed into the cache that satisfy it, the newest first
+			if(!exact && opts.requireVersion) {
+				for(const v of npmVersions(installs).filter(v => satisfies(v, opts.requireVersion))) {
+					out.push(new Repl('node', [process.execPath, npmInstalled(installs, v)], { timeout, engine: opts.engine, cache }));
+				}
+			}
 		} else if(kind === 'docker') {
 			const image = opts.image ?? `eagleoutice/flowr:${exact ?? 'latest'}`, docker = onPath('docker');
 			if(docker) {
@@ -3464,6 +3470,18 @@ export function exactVersion(req) {
 export function npmInstalled(cache, version) {
 	const cli = path.join(cache, 'flowr', version, 'node_modules', '@eagleoutice', 'flowr', 'cli', 'flowr.js');
 	return fs.existsSync(cli) ? cli : undefined;
+}
+
+/** the versions of flowR that magic-r installed into its cache, the newest first */
+export function npmVersions(cache) {
+	let names;
+	try {
+		names = fs.readdirSync(path.join(cache, 'flowr'));
+	} catch {
+		return [];
+	}
+	return names.filter(v => /^\d+\.\d+\.\d+$/.test(v) && npmInstalled(cache, v))
+		.sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
 }
 
 /** installs flowR of a version into the cache with npm */

@@ -14,7 +14,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # the version of flowR the tests and the manual run with (the shipped database names its own in its first line)
+  # the version of flowR the tests and the manual run with (the shipped database names its own in its first line),
+  # also flowr-version of magic-r-doc.tex
   FLOWR_VERSION: 2.17.14
   # the oldest xlistings magic-r supports (\mr@xlistings@min in magic-r.sty, v1.0.0 of 2026/08/17)
   XLISTINGS_MIN: e45cc1091f795934671d8ead041e9c4da63baf6d

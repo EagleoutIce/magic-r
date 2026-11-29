@@ -29,7 +29,9 @@
 \ExplSyntaxOff
 \indexsetup{noclearpage}
 
-\usepackage[eval,graphs,notebooks,playground,interactive,symbols,xlistings={style={plain number}}]{magic-r}
+% the notebooks need flowR's cell-order query: this version (FLOWR_VERSION of the CI), from npm into the cache
+% once, not an older flowR that happens to be found first (such as docker's eagleoutice/flowr:latest)
+\usepackage[eval,graphs,notebooks,playground,interactive,symbols,flowr-version=2.17.14,xlistings={style={plain number}}]{magic-r}
 \definecolor{mrplay}{HTML}{4A7FB5}\mrPlayStyle{filled}
 \LoadLanguages{latex,bash}
 % a calm palette (after Catppuccin Latte) through the colors of xlistings
