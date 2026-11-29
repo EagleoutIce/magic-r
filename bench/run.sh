@@ -137,7 +137,7 @@ done
    printf '%s\n' '   \bottomrule'
    # the start-up does not depend on the code: one number for all cases
    if [ -n "$startup" ]; then
-      printf '%s\n' "   \\multicolumn{8}{@{}l@{}}{\\footnotesize flowR${version:+ $version} start-up (the same for every case): $(ms "$startup")} \\\\"
+      printf '%s\n' "   \\multicolumn{8}{@{}l@{}}{\\footnotesize flowR${version:+ $version} start-up: $(ms "$startup")} \\\\"
    fi
    printf '%s\n' '\end{tabular}'
 } > "$out.new"

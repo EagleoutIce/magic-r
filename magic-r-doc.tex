@@ -877,6 +877,9 @@ the answers read \mrNotebookUnknown.
 \begin{description}
 \item \cmd[flowr]{mrNotebook}\TT{[keys]\{name\}\{a,b,c\}} takes the listings \TT{a}, \TT{b}, and \TT{c} as the cells of a
   notebook. With the package option \TT{notebooks}, \TT{\textbackslash begin\{mrcell\}\{a\}} draws a cell around its listing,
+  and \env[flowr]{mrcell*}\TT{\{a\}} is the cell with the listing in it: the code goes right between
+  \TT{\textbackslash begin\{mrcell*\}\{a\}} and \TT{\textbackslash end\{mrcell*\}}, without \TT{\textbackslash begin\{mr\}}.
+  Its key \key[flowr]<cell key>{listing}\TT{=\{...\}} takes the options of the listing, e.g.\ \code|listing={mrarrows={2@x}}|.
   \TT{\textbackslash begin\{mrnotebook\}[keys]\{name\}} puts the cells in one box, and
   \cmd{mrNotebookFile}\TT{[keys]\{name\}\{file\}} reads an \TT{.Rmd}, \TT{.qmd}, or \TT{.ipynb} file (one run later).
 \item \cmd[flowr]{mrCellState}\TT{\{name\}\{a\}} is the state of a cell, \cmd[flowr]{mrNotebookSummary}\TT{\{name\}} whether
@@ -981,24 +984,21 @@ where the execution counts of the cells record the session.
 \begin{latex}
 \begin{mrnotebook}[title=Steps,session={a,b,c},
     numbers=continue,graph=top]{steps}
+\begin{mrcell*}{a}
+x <- 1
+...
 \end{latex}
 \begin{mrnotebook}[title=Steps,session={a,b,c},numbers=continue,graph=top]{steps}
-\begin{mrcell}{a}
-\begin{mr}
+\begin{mrcell*}{a}
 x <- 1
 y <- 2
-\end{mr}
-\end{mrcell}
-\begin{mrcell}{b}
-\begin{mr}
+\end{mrcell*}
+\begin{mrcell*}{b}
 z <- x + y
-\end{mr}
-\end{mrcell}
-\begin{mrcell}{c}
-\begin{mr}
+\end{mrcell*}
+\begin{mrcell*}{c}
 print(z * y)
-\end{mr}
-\end{mrcell}
+\end{mrcell*}
 \end{mrnotebook}
 \end{minipage}
 
@@ -1127,7 +1127,7 @@ shipout). Each case is typeset five times in four variants, timing the second of
 document, and with the answer of flowR. The column \textit{first run} is the whole run that computes the answer of
 flowR (document, script, and flowR). A document only takes this time when its code changes,
 and most of it is overhead, not analysis. The line below the table is the time flowR needs to start
-and answer nothing (node, its code, and the REPL). It does not depend on the code, so it is measured once. \textit{flowR analysis} is the time flowR reports for the
+and answer nothing (node, its code, and the REPL). \textit{flowR analysis} is the time flowR reports for the
 lint query of the listing in a fresh process, which includes loading the signature database on the
 first query. The same query on a warm process adds only tens of milliseconds for each further listing,
 and the rest of the first run is the \TeX{} run, the script, and its cache. The numbers

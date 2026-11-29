@@ -1,0 +1,51 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+\plainbox=\box...
+============================================================
+TEST: mrcell and mr
+\g__mr_nbcells_one_int=\count...
+\g__mr_nbline_one_int=\count...
+LABEL nb:one: macro:->one
+LABEL cell:one:a: macro:->1
+TARGET: mr.2.x
+TARGET: mr.u.2@x.1
+TARGET: mr.l.2@1@x@1
+TARGET: mr.c.2@1@1
+COPY: <-
+LINK: https://stat.ethz.ch/R-manual/R-devel/library/base/html/c.html
+TARGET: mr.u.2@c.1
+TARGET: mr.l.2@1@c@1
+TARGET: mr.c.2@1@6
+============================================================
+TEST: mrcell*
+\g__mr_nbcells_two_int=\count...
+\g__mr_nbline_two_int=\count...
+LABEL nb:two: macro:->two
+LABEL cell:two:a: macro:->1
+TARGET: mr.3.x
+TARGET: mr.u.3@x.1
+TARGET: mr.l.3@1@x@1
+TARGET: mr.c.3@1@1
+COPY: <-
+LINK: https://stat.ethz.ch/R-manual/R-devel/library/base/html/c.html
+TARGET: mr.u.3@c.1
+TARGET: mr.l.3@1@c@1
+TARGET: mr.c.3@1@6
+============================================================
+TEST 1: same size
+============================================================
+SIZE: 345.0pt=345.0pt, 64.07156pt=64.07156pt
+============================================================
+============================================================
+TEST: listing options
+LABEL cell:two:c: macro:->2
+TARGET: mr.4.y
+TARGET: mr.u.4@y.1
+TARGET: mr.l.4@1@y@1
+TARGET: mr.c.4@1@1
+COPY: <-
+============================================================
+TEST 2: after
+============================================================
+CURRENVIR: document
+============================================================

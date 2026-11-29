@@ -88,3 +88,7 @@ tools
 xpatch
 cm-super
 latexmk
+tcolorbox
+environ
+trimspaces
+tikzfill

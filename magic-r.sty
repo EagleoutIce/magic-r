@@ -326,7 +326,10 @@
     {\noexpand\ensuremath{\unexpanded{#2}}}}\mr@addop{#1}}
 \def\mrTightLigatures{<-,<<-,->,->>,|>,<=,>=,!=,\&\&,||}
 \@for\mr@t:=\mrTightLigatures\do{\expandafter\mrTightLigature\expandafter{\mr@t}}
-\mrSymbol{<-}{\leftarrow}\mrSymbol{<<-}{\Leftarrow}\mrSymbol{->}{\rightarrow}\mrSymbol{->>}{\Rightarrow}
+% '<<-' and '->>': an arrow with two heads, two arrows on each other, as long as the one of '<-'; not
+% \Leftarrow, which reads as an implication
+\def\mr@twohead#1{\mathrel{\csname #1arrow\endcsname\mkern-14mu\csname #1arrow\endcsname}}
+\mrSymbol{<-}{\leftarrow}\mrSymbol{<<-}{\mr@twohead{left}}\mrSymbol{->}{\rightarrow}\mrSymbol{->>}{\mr@twohead{right}}
 \mrSymbol{|>}{\mr@pipe}\mrSymbol{<=}{\leq}\mrSymbol{>=}{\geq}\mrSymbol{!=}{\neq}
 % no symbol for '&&' and '||': one has to look like the characters it stands for, not as logic
 
@@ -1640,6 +1643,7 @@
 \keys_define:nn { magic-r / cell }
   {
     label .tl_set:N = \l__mr_celllabel_tl ,
+    listing .tl_set:N = \l__mr_celllisting_tl ,
     unknown .code:n = \tl_set:Ne \l__mr_cellnb_tl { \l_keys_key_str } ,
   }
 \NewDocumentEnvironment { mrcell } { O { } m }
@@ -1653,6 +1657,27 @@
       \tl_if_empty:NF \mr@nbaid { , mr~cell~arrows } , phantom = \exp_not:N \mr@cellref ] }
   }
   { \end { tcolorbox } \__mr_cell_end:n { \mr@nbname } }
+% \begin{mrcell*}[keys]{cell} code \end{mrcell*}: a cell with its listing, as mrcell around the environment of
+% the language (mr); the key listing={...} has the options of the listing. A listing environment of its own, which
+% ends at '\end{mrcell*}': the box of the cell opens a group of tcolorbox, so the environment keeps the name
+% listings looks for, and gives tcolorbox its own back at the end
+\cs_new_protected:Npn \__mr_cellstar_begin:nn #1#2
+  {
+    \mrcell [ #1 ] {#2}
+    \def \@currenvir { mrcell* }
+    \exp_args:Ne \lstset { style = xlst@MAIN , language = lMagicR , language~addons = \mrLanguage }
+    \exp_args:NV \lstset \mrCellListing
+    \exp_args:NV \lstset \l__mr_celllisting_tl
+    \xlst@guardspace
+  }
+% the options of the listing of every mrcell*, before those of its key listing (hook for a document,
+% e.g. \def\mrCellListing{numbers=none,frame=none})
+\tl_if_exist:NF \mrCellListing { \tl_new:N \mrCellListing }
+\legacy_if:nT { mr@notebooks }
+  {
+    \lstnewenvironment { mrcell* } [ 2 ] [ ] { \__mr_cellstar_begin:nn {#1} {#2} }
+      { \def \@currenvir { tcolorbox } \endmrcell }
+  }
 % \begin{mrnotebook}[keys]{name} cells \end{mrnotebook}: a notebook in a box with a title, whether it runs
 % top to bottom, its cells the mrcell in it, and its cell graph (key graph) and order tree (key tree) right of
 % it, on top, or below

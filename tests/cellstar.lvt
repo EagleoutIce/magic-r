@@ -1,0 +1,39 @@
+% mrcell*: a cell with its listing, as mrcell around mr; the key listing has the options of the listing.
+\input{regression-test}
+\documentclass{article}
+\usepackage[database=testlinks,flowr=off,notebooks]{magic-r}
+\usepackage{mrtest}
+\begin{document}
+\WarmUp
+\START
+\makeatletter
+\def\label#1{\typeout{LABEL #1: \meaning\@currentlabel}}
+\newbox\plainbox
+% the same notebook twice: mrcell around mr, and mrcell*
+\BeginBox{mrcell and mr}
+\begin{mrnotebook}[title=T]{one}
+\begin{mrcell}{a}
+\begin{mr}
+x <- c(1, 2) # 50% of {it}
+\end{mr}
+\end{mrcell}
+\end{mrnotebook}
+\EndBox
+\global\setbox\plainbox\copy\mrtest@box
+\BeginBox{mrcell*}
+\begin{mrnotebook}[title=T]{two}
+\begin{mrcell*}{a}
+x <- c(1, 2) # 50% of {it}
+\end{mrcell*}
+\end{mrnotebook}
+\EndBox
+\TEST{same size}{\typeout{SIZE: \the\wd\plainbox=\the\wd\mrtest@box, \the\ht\plainbox=\the\ht\mrtest@box}}
+% the options of the listing, and the end of the cell found after code that looks like an end
+\BeginBox{listing options}
+\begin{mrcell*}[two,listing={numbers=none}]{c}
+y <- "\end{mr}"
+\end{mrcell*}
+\EndBox
+\TEST{after}{\typeout{CURRENVIR: \@currenvir}}
+\makeatother
+\END
