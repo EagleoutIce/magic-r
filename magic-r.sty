@@ -1480,6 +1480,7 @@
 \tl_new:N \l__mr_nbtitle_tl
 \tl_new:N \l__mr_nbgraph_tl
 \tl_new:N \l__mr_nbtree_tl
+\tl_new:N \l__mr_nbtreeat_tl
 \bool_new:N \l__mr_nbcompact_bool
 \bool_new:N \l__mr_nbarrows_bool
 \tl_new:N \l__mr_nblabel_tl
@@ -1499,12 +1500,13 @@
     play    .choices:nn = { notebook , cells , none } { \tl_set_eq:NN \l__mr_nbplay_tl \l_keys_choice_tl } ,
     style   .choices:nn = { rmd , qmd , ipynb } { \tl_set_eq:NN \l__mr_nbstyle_tl \l_keys_choice_tl } ,
     graph   .choices:nn = { none , right , top , bottom } { \tl_set_eq:NN \l__mr_nbgraph_tl \l_keys_choice_tl } ,
-    tree    .choices:nn = { none , right , top , bottom } { \tl_set_eq:NN \l__mr_nbtree_tl \l_keys_choice_tl } ,
+    % tree=graph: where the cell graph is, at the bottom without one
+    tree    .choices:nn = { none , right , top , bottom , graph } { \tl_set_eq:NN \l__mr_nbtree_tl \l_keys_choice_tl } ,
   }
 \NewDocumentCommand \mrNotebookSetup { m } { \keys_set:nn { magic-r / notebook } {#1} }
 \mrNotebookSetup { numbers = cell , play = none , style = rmd , graph = none , tree = none }
 \legacy_if:nT { mr@playground } { \mrNotebookSetup { play = notebook } }
-\legacy_if:nT { mr@graphs } { \mrNotebookSetup { graph = bottom , tree = bottom } }
+\legacy_if:nT { mr@graphs } { \mrNotebookSetup { graph = bottom , tree = graph } }
 \exp_args:NV \mrNotebookSetup \mr@notebook
 % the notebook the cells that follow belong to, its keys, how many cells it has, and their next line
 \tl_new:N \g__mr_nb_tl
@@ -1713,7 +1715,12 @@
     \dim_set:Nn \l_tmpa_dim
       { \str_if_eq:nnTF {#1} { right } { \mrnotebookgraphwidth \linewidth } { \linewidth - 12pt } }
     \hbox_set:Nn \l_tmpa_box { \__mr_nb_graph:Nnn \l__mr_nbgraph_tl {#1} { \mrCellGraph } }
-    \hbox_set:Nn \l_tmpb_box { \__mr_nb_graph:Nnn \l__mr_nbtree_tl {#1} { \mrCellOrderTree } }
+    \tl_set:Ne \l__mr_nbtreeat_tl
+      {
+        \str_if_eq:VnTF \l__mr_nbtree_tl { graph }
+          { \str_if_eq:VnTF \l__mr_nbgraph_tl { none } { bottom } { \l__mr_nbgraph_tl } } { \l__mr_nbtree_tl }
+      }
+    \hbox_set:Nn \l_tmpb_box { \__mr_nb_graph:Nnn \l__mr_nbtreeat_tl {#1} { \mrCellOrderTree } }
     \bool_lazy_or:nnTF
       { \dim_compare_p:nNn { \box_wd:N \l_tmpa_box } = { 0pt } } { \dim_compare_p:nNn { \box_wd:N \l_tmpb_box } = { 0pt } }
       { \hbox_set:Nn \l__mr_nbgraphs_box { \box_use:N \l_tmpa_box \box_use:N \l_tmpb_box } }

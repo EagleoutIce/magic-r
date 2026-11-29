@@ -1,10 +1,11 @@
 % written by bench/run.sh, do not edit
-\begin{tabular}{@{}lrrrrrrrr@{}}
+\begin{tabular}{@{}lrrrrrrr@{}}
    \toprule
-   \textbf{Case} & \textbf{Lines} & \textbf{xlistings} & \textbf{magic-r} & \textbf{+ definitions} & \textbf{+ flowR} & \textbf{first run} & \textbf{flowR start-up} & \textbf{flowR analysis} \\
+   \textbf{Case} & \textbf{Lines} & \textbf{xlistings} & \textbf{magic-r} & \textbf{+ definitions} & \textbf{+ flowR} & \textbf{first run} & \textbf{flowR analysis} \\
    \midrule
-   a short listing & 10 & \qty{8.3}{\ms} & \qty{12.8}{\ms} & \qty{14.8}{\ms} & \qty{235.6}{\ms} & \qty{2204.2}{\ms} & \qty{250.9}{\ms} & \qty{468.0}{\ms} \\
-   a page of code & 50 & \qty{14.3}{\ms} & \qty{40.8}{\ms} & \qty{42.1}{\ms} & \qty{1113.6}{\ms} & \qty{6660.3}{\ms} & \qty{250.9}{\ms} & \qty{552.0}{\ms} \\
-   four pages of code & 200 & \qty{36.2}{\ms} & \qty{145.0}{\ms} & \qty{151.6}{\ms} & \qty{4872.4}{\ms} & \qty{24449.9}{\ms} & \qty{250.9}{\ms} & \qty{1485.0}{\ms} \\
+   a short listing & 10 & \qty{9.5}{\ms} & \qty{14.9}{\ms} & \qty{16.3}{\ms} & \qty{267.2}{\ms} & \qty{1920.0}{\ms} & \qty{641.0}{\ms} \\
+   a page of code & 50 & \qty{16.7}{\ms} & \qty{53.5}{\ms} & \qty{48.0}{\ms} & \qty{1239.4}{\ms} & \qty{6693.4}{\ms} & \qty{764.0}{\ms} \\
+   four pages of code & 200 & \qty{38.2}{\ms} & \qty{159.4}{\ms} & \qty{172.0}{\ms} & \qty{5191.9}{\ms} & \qty{25494.5}{\ms} & \qty{1880.0}{\ms} \\
    \bottomrule
+   \multicolumn{8}{@{}l@{}}{\footnotesize flowR 2.17.14 start-up (the same for every case): \qty{347.2}{\ms}} \\
 \end{tabular}

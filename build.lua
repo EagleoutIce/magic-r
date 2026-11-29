@@ -73,11 +73,14 @@ typesetfiles = {"magic-r-doc.tex"}
 indexstyle = ""  -- the plain style of makeindex, not the one for .dtx files
 -- R and flowR answer through shell escape, the runs after read their answers
 typesetopts = "-interaction=nonstopmode -shell-escape"
-typesetruns = 4
+-- the aux file settles in the fourth run, the arrows of the notebooks read its positions in the fifth
+typesetruns = 5
 function docinit_hook()
     cp("bench-results.tex", "bench", typesetdir)
     mkdir(typesetdir .. "/examples")
     cp("notebook.*", "examples", typesetdir .. "/examples")
+    mkdir(typesetdir .. "/examples/project")
+    cp("*", "examples/project", typesetdir .. "/examples/project")
     return copy_xlistings(typesetdir)
 end
 
@@ -131,9 +134,12 @@ local function bench()
         print("no bench/bench-results.tex")
         return 1
     end
-    local rows = {}
+    local rows, notes = {}, {}
     for line in file:lines() do
-        if line:find("&") then
+        local note = line:match("\\multicolumn%b{}%b{}{\\footnotesize%s*(.-)}%s*\\\\%s*$")
+        if note then
+            table.insert(notes, (note:gsub("\\qty%s*{([^}]*)}%s*{\\ms%s*}", "%1 ms")))
+        elseif line:find("&") then
             line = line:gsub("\\qty%s*{([^}]*)}%s*{\\ms%s*}", "%1 ms"):gsub("\\textbf{([^}]*)}", "%1")
             line = line:gsub("%s*\\\\%s*$", ""):gsub("^%s+", "")
             local cells = {}
@@ -154,6 +160,7 @@ local function bench()
         print(table.concat(out, "  "))
         if r == 1 then print(string.rep("-", #table.concat(out, "  "))) end
     end
+    for _, note in ipairs(notes) do print(note) end
     return 0
 end
 target_list = target_list or {}

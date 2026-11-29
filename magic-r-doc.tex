@@ -356,8 +356,8 @@ A copy of the package in a folder of the project needs no change of \TT{TEXINPUT
 \item \option[flowr]{interactive}{} load \pkg{ocgx2} for listings whose arrows a click shows or hides (key
   \TT{mrinteractive}), \TT{interactive=all} makes every listing so (\cref{sec:arrows}).
 \item \option[r]{eval}{false} let R compute values and sessions (\cref{sec:r}).
-\item \option[flowr]{cleanup}{true} the script removes the side files of older versions of magic-r, one per
-  listing (\TT{\textbackslash jobname.mr-play-3.R}), now one file of each kind holds all listings.
+\item \option[flowr]{cleanup}{true} the script removes the side files that older versions of magic-r wrote
+  for each listing (\TT{\textbackslash jobname.mr-play-3.R}). Now one file of each kind holds all listings.
   \TT{cleanup=false} keeps them.
 \item \option{xlistings}{} options for \pkg{xlistings}, e.g.\ \TT{xlistings=\{style=\{plain number\}\}}.
   They only count when magic-r loads \pkg{xlistings}. A document that loads \pkg{xlistings} itself
@@ -508,7 +508,7 @@ y <- |warn|sapply(x, mean)|warn| + |err|undefined_thing|err|
 \needsflowr{} \pkg{magic-r} writes the code of all listings to \TT{\textbackslash jobname.mr.R}. If
 it changed, the script \TT{magic-r-flowr.mjs} (needs \backend{node}) asks flowR at the end of the run and
 writes the answer to \TT{\textbackslash jobname.mr.cfg} for the next run. If flowR cannot run, a
-warning says why and \cref{sec:plain} still applies. The key \key[flowr]{mrcapture}\TT{=false} keeps a listing from flowR.
+warning says why and \cref{sec:plain} still applies. The key \key[flowr]{mrcapture}\TT{=false} leaves a listing out of flowR's analysis.
 
 flowR analyzes the listings of the document as one program, so a definition in one listing reaches
 all later ones, and so does a listing that rebinds \code|<-| or \code|function|. The key
@@ -539,7 +539,7 @@ magic-r uses the first of these backends that works, or the one the option \TT{f
 \end{description}
 Packages that flowR does not know are read from an installed R. Each package is cached per version
 (\TT{\$MAGIC\_R\_CACHE}, else the user's cache), the version of each flowR for a day, and flowR's answers
-by the flowR and the code they are of: only changed listings and requests go to flowR, and a run that
+by the flowR and the code they belong to: only changed listings and requests go to flowR, and a run that
 changes none does not start it. Answers unused for 30 days are removed.
 
 An exact \TT{flowr-version} (\code|flowr-version=2.17.14|) picks the docker image
@@ -593,7 +593,7 @@ flowR parses with tree-sitter's lax parser (option \TT{flowr-engine}), so a frag
 that \textcolor{mrread}{read}, \textcolor{mrwrite}{write}, \textcolor{mrsource}{source},
 \textcolor{mrvisualize}{plot}, or run a \textcolor{mrstatistics}{statistical test} get a band in the colors
 \TT{mrread}, \TT{mrwrite}, \TT{mrsource}, \TT{mrvisualize}, and \TT{mrstatistics}, and the first line of a run
-names its kind at the right. Printing is no write.
+names its kind at the right. Printing does not count as writing.
 \begin{mrdemo}[mrdependencies,mrname=files]
 raw <- read.csv("measurements.csv")
 source("helpers.R")
@@ -665,8 +665,8 @@ for (v in c(1, 4, 9))
 count <- count + 1
 print(total)
 \end{mrdemo}
-These arrows answer where a value comes from: each one runs from a use to the definitions that
-may have produced the value it reads. The next key answers a different question, which function a call runs.
+These arrows show where a value comes from: each one runs from a use to the definitions that
+may have produced the value it reads. To show which function a call runs, use the next key instead.
 
 The key \key[flowr]{mrcallsarrows}\TT{=\{criteria\}} draws the calls. Where they
 cannot go over the top, they run along a lane right of the code, apart from the dataflow at the left,
@@ -683,9 +683,8 @@ total <- add(square(3), square(4))
 twice <- function(v) add(v, v)
 twice(total)
 \end{mrdemo}
-Use \TT{mrarrows} for a point you make about one value and \TT{mrcallsarrows} when a reader has to find
-a function. Both are fixed once the page is printed. When readers should choose what to follow, make the
-listing interactive.
+\TT{mrarrows} suits a point about one value, \TT{mrcallsarrows} a reader who looks for a function.
+Both arrows are fixed on the page. To let readers pick what to follow, make the listing interactive.
 
 With the option \TT{interactive} (it loads \pkg{ocgx2}), the key \key[flowr]{mrinteractive} makes
 every name of a listing a switch for its arrows, as optional content of the PDF: a click on a use
@@ -706,10 +705,10 @@ print(total)
 
 
 \subsection{Drawing Dataflow and Control Flow Graphs}\label{sec:graphs}
-\backends{node,docker,r} Arrows annotate the code where it stands. A graph leaves the code out and draws the structure
-flowR sees, which helps when there are too many arrows to read or when the point is the analysis itself.
-Pick the graph by the question: the dataflow graph for what reads what, the control flow graph for which
-statement can run after which, and the call graph for which function calls which.
+\backends{node,docker,r} Arrows sit on the code. A graph leaves the code out and draws what flowR sees, which helps when
+there would be too many arrows or when the analysis itself is the topic. The dataflow graph shows what
+reads what, the control flow graph which statement can run after which, and the call graph which
+function calls which.
 With the option \TT{graphs}, \cmd[flowr]{mrDataflowGraph}\TT{[keys]\{label\}}
 draws the dataflow graph of the listing with the key \key{mrname}\TT{=label},
 \cmd[flowr]{mrControlFlowGraph}\TT{[keys]\{label\}} its control flow graph in basic blocks, and
@@ -733,7 +732,7 @@ itself (\cmd[flowr]{mrGraphBuiltin}). As in flowR's mermaid graphs, definitions 
 stadiums, values hexagons, and calls have bars at their sides. In the control flow graph, the entry
 and the exits are stadiums and conditions hexagons. TikZ styles such as \TT{mr node}, \TT{mr vdef},
 \TT{mr fcall}, or \TT{mr reads} change the look.
-The listing below has a loop and a condition, so both the data and the branches are worth a look.
+The listing below has a loop and a condition, so both of its graphs have something to show.
 \begin{mrdemo}[mrname=loop]
 total <- 0
 for (v in c(1, 4, 9)) {
@@ -755,8 +754,8 @@ print(total)
 \end{figure}
 The left graph shows that \TT{total} read in the loop comes from the first assignment or from the
 previous round, and that \TT{print} sees the result. The right graph shows why: the condition may skip
-the update, and the loop may run zero times. Turn on \TT{legend} the first time a reader meets a graph and
-\TT{lines} when the text refers to line numbers.
+the update, and the loop may run zero times. A \TT{legend} helps where readers see a graph for the first time,
+and \TT{lines} where the text refers to line numbers.
 
 Neither graph shows which function calls which. A listing with functions has a call graph for that,
 from the top level down to the functions of R. The \TT{function} key narrows it to what one function calls:
@@ -837,7 +836,7 @@ gives \mrPlay{x <- c(1, 2); mean(x)} \mrPlayLink{the scores}{scores <- c(48, 91)
 
 The code is an ordinary argument, so it works anywhere: in a footnote, a caption, a section title, a
 table, or a node of TikZ. In the bookmarks of \pkg{hyperref}, a link shows its text and a button shows nothing.
-TeX reads the code before magic-r sees it, which gives some rules. They hold for \key[flowr]{mrprefix} as well:
+As \TeX{} reads the code before magic-r gets it, a few rules apply, also to \key[flowr]{mrprefix}:
 \begin{itemize}
 \item \TT{\%} starts a comment of TeX, so write \TT{\textbackslash\%}. \code|\#|, \code|\&|, \code|\_|, \TT{\textbackslash\$}, \code|\{|, and
   \code|\}| are their characters, too. A plain \TT{\#} also works (\code|\mrPlay{x <- 1 # one}|), and so do
@@ -892,7 +891,8 @@ The keys, also for all notebooks with \cmd{mrNotebookSetup}\TT{\{keys\}} or the 
 \item \key<notebook key>{numbers}\TT{=cell} numbers each cell from 1, \TT{continue} on from cell to cell, \TT{file} by the lines of the file
   (the default of \cmd{mrNotebookFile}), \TT{none} not at all. \key<notebook key>{compact} draws tighter cells.
 \item \key[flowr]<notebook key>{graph}\TT{=bottom} (with the option \TT{graphs}, else \TT{none}) puts the cell graph below the cells,
-  \TT{right} or \TT{top} puts it there, and \key[flowr]<notebook key>{tree} does the same for the order tree. Two at one place sit side by side,
+  \TT{right} or \TT{top} puts it there, and \key[flowr]<notebook key>{tree} does the same for the order tree. Its default \TT{graph}
+  (with the option \TT{graphs}) puts the tree where the cell graph is, or at the bottom without one. Two at one place sit side by side,
   and at the right they shrink to the height of the cells. \key[flowr]<notebook key>{arrows} draws an arrow from each name a cell
   reads to where another cell defines it, over the code as \key[flowr]{mrarrows} does (\cref{sec:arrows}).
 \item \key[flowr]<notebook key>{play}\TT{=notebook} gives the box a button into flowR's playground, \TT{cells} gives one to each cell,
@@ -974,7 +974,7 @@ The playground opens the same cells as R~Markdown, Quarto, or Jupyter (\key[flow
 \mrNotebook[style=rmd,play=notebook]{order-rmd}{show,make}\mrNotebookPlay{order-rmd}~\TT{rmd},
 \mrNotebook[style=qmd,play=notebook]{order-qmd}{show,make}\mrNotebookPlay{order-qmd}~\TT{qmd}, and
 \mrNotebook[style=ipynb,play=notebook,session={make,show}]{order-ipynb}{show,make}\mrNotebookPlay{order-ipynb}~\TT{ipynb},
-whose execution counts keep the session.
+where the execution counts of the cells record the session.
 
 \subsubsection*{Numbers that continue, with the cell graph on top}
 \noindent\begin{minipage}{\linewidth}
@@ -1010,7 +1010,7 @@ The key \key[flowr]<notebook key>{arrows} draws an arrow from each name a cell r
 \end{latex}
 \mrNotebookFile[style=qmd,arrows,graph=none]{scores}{examples/notebook.Rmd}
 \noindent\begin{minipage}{\linewidth}
-A Jupyter notebook brings its session along, the order of its execution counts. Here \TT{cell2} ran first and failed.
+A Jupyter notebook records its session in the execution counts of its cells. Here \TT{cell2} ran first and failed.
 \begin{latex}
 \mrNotebookFile[compact]{growth}{examples/notebook.ipynb}
 \end{latex}
@@ -1125,9 +1125,9 @@ code with definitions, pipes, loops, and file access, with pdf\TeX's timer (with
 shipout). Each case is typeset five times in four variants, timing the second of two runs: the R of
 \pkg{xlistings} without links, \pkg{magic-r} with its database only, with the definitions of the
 document, and with the answer of flowR. The column \textit{first run} is the whole run that computes the answer of
-flowR (document, script, and flowR), which a document only pays when its code changed.
-It is mostly overhead, not analysis. \textit{flowR start-up} is what flowR needs to answer
-nothing (node, its code, the REPL). \textit{flowR analysis} is the time flowR reports for the
+flowR (document, script, and flowR). A document only takes this time when its code changes,
+and most of it is overhead, not analysis. The line below the table is the time flowR needs to start
+and answer nothing (node, its code, and the REPL). It does not depend on the code, so it is measured once. \textit{flowR analysis} is the time flowR reports for the
 lint query of the listing in a fresh process, which includes loading the signature database on the
 first query. The same query on a warm process adds only tens of milliseconds for each further listing,
 and the rest of the first run is the \TeX{} run, the script, and its cache. The numbers

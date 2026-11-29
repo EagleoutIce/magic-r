@@ -79,11 +79,30 @@ analysis() {
    $flowrcmd --no-ansi -e ":query @linter file://$PWD/bench/sample-$1.R" 2> /dev/null \
       | sed -n 's/.*All queries together required[^0-9]*\([0-9][0-9]*\).*/\1/p' | tail -n 1
 }
+# one flowR for all columns, also for magic-r: $MAGIC_R_FLOWR, 'flowr' on the PATH, the one of
+# 'npm install -g', else the newest that magic-r installed into its cache (not what else it finds first,
+# such as an old docker image)
+if [ -z "${MAGIC_R_FLOWR:-}" ]; then
+   if command -v flowr > /dev/null 2>&1; then
+      MAGIC_R_FLOWR=flowr
+   elif command -v npm > /dev/null 2>&1 && [ -f "$(npm root -g)/@eagleoutice/flowr/cli/flowr.js" ]; then
+      MAGIC_R_FLOWR="node $(npm root -g)/@eagleoutice/flowr/cli/flowr.js"
+   else
+      cache=${MAGIC_R_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/magic-r}
+      v=$(ls "$cache/flowr" 2> /dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
+      if [ -n "$v" ]; then
+         MAGIC_R_FLOWR="node $cache/flowr/$v/node_modules/@eagleoutice/flowr/cli/flowr.js"
+      fi
+   fi
+   if [ -n "${MAGIC_R_FLOWR:-}" ]; then export MAGIC_R_FLOWR; fi
+fi
 # the start-up of flowR (node, its code, the REPL) without any analysis
 flowrcmd=${MAGIC_R_FLOWR:-flowr}
+version=
 startup=
 if command -v "${flowrcmd%% *}" > /dev/null 2>&1; then
    startup=$(wall $flowrcmd --no-ansi -e ':version')
+   version=$($flowrcmd --version 2> /dev/null | sed -n 's/^flowR:[^0-9]*\([0-9][0-9.]*\).*/\1/p' | head -n 1)
 fi
 
 : > "$rows"
@@ -101,21 +120,25 @@ grep -ve '^#' -e '^$' bench/cases.txt | while IFS='|' read -r lines label; do
       flowr="n/a & n/a"
    fi
    if [ -n "$startup" ] && a=$(analysis "$lines") && [ -n "$a" ]; then
-      split="$(ms "$startup") & $(ms "$((a * 10))")"
+      split="$(ms "$((a * 10))")"
    else
-      split="n/a & n/a"
+      split="n/a"
    fi
    printf '%s\n' "   $label & $lines & $(ms "$(avg "$x")") & $(ms "$(avg "$m")") & $(ms "$(avg "$d")") & $flowr & $split \\\\" >> "$rows"
 done
 
 {
    printf '%s\n' '% written by bench/run.sh, do not edit'
-   printf '%s\n' '\begin{tabular}{@{}lrrrrrrrr@{}}'
+   printf '%s\n' '\begin{tabular}{@{}lrrrrrrr@{}}'
    printf '%s\n' '   \toprule'
-   printf '%s\n' '   \textbf{Case} & \textbf{Lines} & \textbf{xlistings} & \textbf{magic-r} & \textbf{+ definitions} & \textbf{+ flowR} & \textbf{first run} & \textbf{flowR start-up} & \textbf{flowR analysis} \\'
+   printf '%s\n' '   \textbf{Case} & \textbf{Lines} & \textbf{xlistings} & \textbf{magic-r} & \textbf{+ definitions} & \textbf{+ flowR} & \textbf{first run} & \textbf{flowR analysis} \\'
    printf '%s\n' '   \midrule'
    cat "$rows"
    printf '%s\n' '   \bottomrule'
+   # the start-up does not depend on the code: one number for all cases
+   if [ -n "$startup" ]; then
+      printf '%s\n' "   \\multicolumn{8}{@{}l@{}}{\\footnotesize flowR${version:+ $version} start-up (the same for every case): $(ms "$startup")} \\\\"
+   fi
    printf '%s\n' '\end{tabular}'
 } > "$out.new"
 mv "$out.new" "$out"
