@@ -1783,7 +1783,7 @@
 \bool_new:N \g__mr_nb_unknown_bool
 \str_if_eq:VnT \g__mr_flowr_run_str { off } { \bool_gset_true:N \g__mr_nb_unknown_bool }
 \msg_new:nnn { magic-r } { lacks }
-  { #2~has~no~#1~query,~so~notebooks~show~no~states.~A~flowR~with~it~goes~into~the~option~flowr-command. }
+  { #2~has~no~#1~query,~so~notebooks~show~no~states.~flowR~2.17.14~or~later~has~it. }
 \NewDocumentCommand \mrFlowrLacks { m m }
   { \bool_gset_true:N \g__mr_nb_unknown_bool \msg_warning:nnnn { magic-r } { lacks } {#1} {#2} }
 \NewDocumentCommand \mrNotebookUnknown { } { \textcolor{mrcellunknown}{unknown} }
@@ -2095,7 +2095,63 @@
 % (e.g. the definitions of an earlier listing), statements split at ';' into lines
 \str_new:N \l__mr_prefix_str
 \cs_generate_variant:Nn \str_replace_all:Nnn { Nee }
-\lst@Key { mrprefix } { } { \str_set:Nn \l__mr_prefix_str {#1} }
+% code given as an argument as a string, exactly as TeX read it: a '#' stays single, a control word
+% ('\n' of an R string) gets no space after it, and a single macro ('\mycode') is replaced by its text
+\tl_new:N \l__mr_codetok_tl
+\cs_new_protected:Npn \__mr_code_str:Nn #1#2
+  {
+    \str_clear:N #1
+    \bool_lazy_and:nnTF { \tl_if_single_token_p:n {#2} } { \bool_lazy_and_p:nn { ! \tl_if_blank_p:n {#2} } { \token_if_expandable_p:N #2 } }
+      {
+        \bool_lazy_and:nnTF { \token_if_macro_p:N #2 } { ! \token_if_protected_macro_p:N #2 }
+          {
+            % not a robust command of LaTeX (\protect\textbf), which is code as it is
+            \tl_set:No \l__mr_codetok_tl {#2}
+            \tl_if_head_eq_meaning:VNTF \l__mr_codetok_tl \protect
+              { \__mr_code_str_tokens:Nn #1 {#2} } { \exp_args:NNV \__mr_code_str_tokens:Nn #1 \l__mr_codetok_tl }
+          }
+          { \__mr_code_str_tokens:Nn #1 {#2} }
+      }
+      { \__mr_code_str_tokens:Nn #1 {#2} }
+  }
+% \tl_to_str:n doubles each '#' and puts a space after each control word ('\n'): its backslashes
+% all start control sequences, so the space after the letters of one goes, and '##' is one '#'
+% (a scan of the characters: \tl_analysis and l3regex break on catcodes that listings changes)
+\str_new:N \l__mr_codein_str
+\int_new:N \l__mr_codestate_int
+\str_const:Ne \c__mr_letters_str { abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ }
+\cs_new_protected:Npn \__mr_code_str_tokens:Nn #1#2
+  {
+    \str_set:Nn \l__mr_codein_str {#2}
+    \str_clear:N #1
+    \int_zero:N \l__mr_codestate_int
+    \str_map_inline:Nn \l__mr_codein_str { \__mr_code_char:Nn #1 {##1} }
+  }
+% states: 0 code, 1 after a backslash, 2 in the letters of a control word, 3 after a '#'
+\cs_new_protected:Npn \__mr_code_char:Nn #1#2
+  {
+    \int_case:nnF { \l__mr_codestate_int }
+      {
+        { 1 }
+          {
+            \str_put_right:Nn #1 {#2}
+            \str_if_in:NnTF \c__mr_letters_str {#2} { \int_set:Nn \l__mr_codestate_int { 2 } } { \int_zero:N \l__mr_codestate_int }
+          }
+        { 2 }
+          {
+            \str_if_in:NnTF \c__mr_letters_str {#2}
+              { \str_put_right:Nn #1 {#2} }
+              { \int_zero:N \l__mr_codestate_int \str_if_eq:nnF {#2} { ~ } { \__mr_code_char:Nn #1 {#2} } }
+          }
+        { 3 } { \str_put_right:NV #1 \c_hash_str \int_zero:N \l__mr_codestate_int }
+      }
+      {
+        \str_if_eq:VnTF \c_backslash_str {#2}
+          { \str_put_right:Nn #1 {#2} \int_set:Nn \l__mr_codestate_int { 1 } }
+          { \str_if_eq:VnTF \c_hash_str {#2} { \int_set:Nn \l__mr_codestate_int { 3 } } { \str_put_right:Nn #1 {#2} } }
+      }
+  }
+\lst@Key { mrprefix } { } { \__mr_code_str:Nn \l__mr_prefix_str {#1} }
 % the key mrinclude={name,...}: the playground runs the code of these listings (key mrname) first
 \clist_new:N \l__mr_include_clist
 \lst@Key { mrinclude } { } { \clist_set:Nn \l__mr_include_clist {#1} }
@@ -2292,12 +2348,20 @@
     url   .bool_set:N = \l__mr_playurl_bool ,
     url   .default:n = true ,
     store .tl_set:N = \l__mr_playstore_tl ,
+    expand .bool_set:N = \l__mr_playexpand_bool ,
+    expand .default:n = true ,
   }
 \NewDocumentCommand \mrPlay { O { } m }
   {
-    \str_set:Nn \l__mr_playcode_str {#2}
+    \group_begin:
+    \keys_set:nn { magic-r / play } {#1}
+    % the key expand: the code with its macros expanded (robust ones stay)
+    \bool_if:NTF \l__mr_playexpand_bool
+      { \tl_set:Ne \l_tmpa_tl { \text_expand:n {#2} } \exp_args:NNV \__mr_code_str_tokens:Nn \l__mr_playcode_str \l_tmpa_tl }
+      { \__mr_code_str:Nn \l__mr_playcode_str {#2} }
     \__mr_json_escape:N \l__mr_playcode_str
     \__mr_play:ne {#1} { "prefix":" \l__mr_playcode_str " }
+    \group_end:
   }
 \NewDocumentCommand \mrPlayProject { O { } m }
   {
@@ -2307,6 +2371,22 @@
 \cs_set_eq:NN \mrPlayFile \mrPlayProject
 \NewDocumentCommand \mrPlayLink { m m } { \mrPlay [ text = {#1} ] {#2} }
 \NewDocumentCommand \mrPlayUrl { o m } { \IfValueTF {#1} { \mrPlay [ store = #1 ] {#2} } { \mrPlay [ url ] {#2} } }
+% in the bookmarks of hyperref (\section{... \mrPlay{...}}): the text of a link, nothing of a button
+\NewExpandableDocumentCommand \__mr_pdf_play:w { O { } m } { }
+\NewExpandableDocumentCommand \__mr_pdf_playlink:w { m m } {#1}
+\NewExpandableDocumentCommand \__mr_pdf_playurl:w { o m } { }
+\AtBeginDocument
+  {
+    \cs_if_exist:NT \pdfstringdefDisableCommands
+      {
+        \pdfstringdefDisableCommands
+          {
+            \cs_set_eq:NN \mrPlay \__mr_pdf_play:w \cs_set_eq:NN \mrPlayFile \__mr_pdf_play:w
+            \cs_set_eq:NN \mrPlayProject \__mr_pdf_play:w \cs_set_eq:NN \mrPlayLink \__mr_pdf_playlink:w
+            \cs_set_eq:NN \mrPlayUrl \__mr_pdf_playurl:w \cs_set_eq:NN \mrPlayButton \prg_do_nothing:
+          }
+      }
+  }
 % #1 keys, #2 what the request has of the code (JSON)
 \cs_new_protected:Npn \__mr_play:nn #1#2
   {

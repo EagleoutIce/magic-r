@@ -18,4 +18,20 @@
 \mrPlayUrl[\myurl]{x <- 1}\typeout{STORED: \myurl}
 \mrPlayUrl{y <- 2}
 \setbox0\hbox{\mrPlayProject[text=all]{main.R, util.R}}\showbox0
+% the code as it goes to flowR: one '#', no space after a control word, a macro replaced by its text,
+% a robust command kept, all macros expanded with the key expand
+\newcommand\mycode{x <- 41 + 1}
+\ExplSyntaxOn
+\cs_new_protected:Npn \showcode #1 { \__mr_code_str:Nn \l_tmpa_str {#1} \typeout{CODE: \l_tmpa_str |} }
+\ExplSyntaxOff
+\showcode{s <- "50\% of #1 & \_x\_"; cat(s, "\n")}
+\showcode{f <- function(a) { a$b[[1]] }}
+\showcode{\mycode}
+\showcode{\textbf}
+\showcode{x}
+\showcode{}
+\mrPlay[expand]{\mycode; y <- 2}
+% in a bookmark of hyperref: the text of a link, nothing of a button
+\pdfstringdef\mybookmark{A \mrPlay{x <- 1} B \mrPlayLink{the code}{x} C \mrPlayUrl[\cs]{x}\mrPlayFile[text=f]{nb.Rmd}D}
+\typeout{BOOKMARK: \mybookmark}
 \END

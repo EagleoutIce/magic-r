@@ -333,7 +333,7 @@ A copy of the package in a folder of the project needs no change of \TT{TEXINPUT
   \TT{tree-sitter}, \TT{r-shell} (needs R), and \TT{default} are the others.
 \item \option[flowr]{flowr-command}{} the flowR command line to run, e.g.\ of a local build, \option[flowr]{flowr-image}{} the
   image of docker (\cref{sec:backends}).
-\item \option[flowr]{flowr-version}{} the version flowR must have: \TT{2.16.1} exactly, or a bound such as
+\item \option[flowr]{flowr-version}{} the version flowR must have: \TT{2.17.14} exactly, or a bound such as
   \TT{>=2.15} or \TT{<3}. An exact version switches flowR to that version (\cref{sec:backends}).
 \item \option[flowr]{flowr-required}{false} turn a missing or failing flowR into an error instead of a
   warning. For example, \code|flowr-backend=node, flowr-version={>=2.15}, flowr-required| requires the
@@ -540,9 +540,9 @@ Packages that flowR does not know are read from an installed R. Each package is 
 by the flowR and the code they are of: only changed listings and requests go to flowR, and a run that
 changes none does not start it. Answers unused for 30 days are removed.
 
-An exact \TT{flowr-version} (\code|flowr-version=2.16.1|) picks the docker image
-\TT{eagleoutice/flowr:2.16.1} if docker has it, else the npm package, installed into the cache once
-(\code|\mrFlowrOptions{--no-install}| forbids that, \TT{node magic-r-flowr.mjs install 2.16.1} does it
+An exact \TT{flowr-version} (\code|flowr-version=2.17.14|) picks the docker image
+\TT{eagleoutice/flowr:2.17.14} if docker has it, else the npm package, installed into the cache once
+(\code|\mrFlowrOptions{--no-install}| forbids that, \TT{node magic-r-flowr.mjs install 2.17.14} does it
 ahead of time). The flowR of \TT{flowr-command} is used if it has that version.
 
 magic-r works with flowR 2.2 and later. Before 2.12 the links of packages come from an installed R and
@@ -833,6 +833,23 @@ gives \mrPlay{x <- c(1, 2); mean(x)} \mrPlayLink{the scores}{scores <- c(48, 91)
 \mrPlayFile[text=notebook.Rmd]{examples/notebook.Rmd}, \mrPlayProject[text=a project]{examples/project}, and
 \mrPlayUrl[\scoresurl]{mean(c(48, 91))}\href{\scoresurl}{its mean}.
 
+The code is an ordinary argument, so it works anywhere: in a footnote, a caption, a section title, a
+table, or a node of TikZ. In the bookmarks of \pkg{hyperref}, a link shows its text and a button shows nothing.
+TeX reads the code before magic-r sees it, which gives some rules. They hold for \key[flowr]{mrprefix} as well:
+\begin{itemize}
+\item \TT{\%} starts a comment of TeX, so write \TT{\textbackslash\%}. \code|\#|, \code|\&|, \code|\_|, \TT{\textbackslash\$}, \code|\{|, and
+  \code|\}| are their characters, too. A plain \TT{\#} also works (\code|\mrPlay{x <- 1 # one}|), and so do
+  \TT{\&}, \TT{\_}, \TT{\textasciitilde}, \TT{\textasciicircum}, and braces that pair up.
+\item A backslash stays: \code|\mrPlay{cat("a\n")}| sends \TT{cat("a\textbackslash n")}. TeX drops the spaces
+  after a backslash and its letters, though: write \code|"\n x"| as \code|"\n\ x"|.
+  TeX also turns a run of spaces into one space.
+\item \code|\mrPlay{\mycode}|, a single macro, sends what the macro holds. A robust command such as
+  \code|\textbf| is sent as it is. With the key \key[flowr]<playground key>{expand},
+  \code|\mrPlay[expand]{\mycode; y <- 2}| expands every macro first. Without it, all other macros are sent as code.
+\item The key \key<playground key>{text} is typeset and may hold macros: \code|\mrPlayLink{\emph{the} scores}{...}|.
+  Put braces around a text with commas or \TT{=}: \code|\mrPlay[text={a, b}]{...}|.
+\end{itemize}
+
 \subsection{Requesting flowR Queries}
 \backends{node,docker,r} \cmd[flowr]{mrFlowrQuery}\TT{[block=label,path=/json/pointer]\{name\}\{query\}} asks flowR
 any query of its \href{https://github.com/flowr-analysis/flowr/wiki/Query-API}{query API} about a
@@ -854,7 +871,7 @@ Before flowR has answered, queries, graphs, and values show \textbf{??}.
 \subsection{Notebooks and the Order of their Cells}\label{sec:notebooks}
 \backends{node,docker} A notebook is a list of cells and a session, the order the cells ran in. flowR's
 \href{https://github.com/flowr-analysis/flowr/wiki/Query-API}{cell-order query} tells whether the cells run top to bottom
-and what the session did to each of them. This needs a flowR with that query. Without it, magic-r warns once and
+and what the session did to each of them. This needs flowR 2.17.14 or later. Without it, magic-r warns once and
 the answers read \mrNotebookUnknown.
 \begin{description}
 \item \cmd[flowr]{mrNotebook}\TT{[keys]\{name\}\{a,b,c\}} takes the listings \TT{a}, \TT{b}, and \TT{c} as the cells of a

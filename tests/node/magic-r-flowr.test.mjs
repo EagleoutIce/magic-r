@@ -327,6 +327,20 @@ test('a real flowR', { skip: !real && 'MAGIC_R_FLOWR is not set' }, async() => {
 	assert.match(out, /\\mrUses\{magrittr\}/);
 });
 
+// flowR has the cell-order query since 2.17.14
+test('a real flowR orders the cells of a notebook', { skip: !real && 'MAGIC_R_FLOWR is not set' }, async() => {
+	const code = '## magic-r block 1\n## magic-r label a\nx <- 1\n## magic-r block 2\n## magic-r label b\nx\n'
+		+ '## magic-r request {"kind":"notebook","name":"n","block":"a,b","session":"b,a"}\n'
+		+ '## magic-r request {"kind":"cell-graph","name":"g","block":"a,b"}\n'
+		+ '## magic-r request {"kind":"cell-orders","name":"o","block":"a,b"}\n';
+	const out = await document(code, { flowr: real });
+	assert.doesNotMatch(out, /mrFlowrLacks|mrFlowrRequestsFailed/);
+	assert.match(out, /\\mrNotebookCell\{n\}\{a\}/);
+	assert.match(out, /\\mrNotebookCell\{n\}\{b\}/);
+	assert.match(out, /\\mrFlowrGraph\{g\}\{.*\\mrGraphGroup\{a\}/);
+	assert.match(out, /\\mrFlowrGraph\{o\}\{.*nbstart/);
+});
+
 test('pruning drops the names of dead pages', () => {
 	const text = m.packageEntry('pkg', '1.0', [
 		{ name: 'alive', topic: 'alive' }, { name: 'gone', topic: 'gone' },
@@ -1082,6 +1096,7 @@ test('mrinclude skips unknown names and the empty lines at the end of a listing,
 test('mrprefix splits only at top-level semicolons and unescapes TeX specials', () => {
 	assert.deepEqual(m.prefixLines(''), []);
 	assert.deepEqual(m.prefixLines(undefined), []);
+	assert.deepEqual(m.prefixLines('k <- "\\{\\}"; x \\# 1 \\& \\$'), ['k <- "{}"', 'x # 1 & $']);
 	assert.deepEqual(m.prefixLines("a <- 'x;y'; b <- `c;d`;; f(1;2)"), ["a <- 'x;y'", 'b <- `c;d`', 'f(1;2)']);
 	assert.deepEqual(m.prefixLines('s <- "a\\";b"; \\#x'), ['s <- "a\\";b"', '#x']);
 });

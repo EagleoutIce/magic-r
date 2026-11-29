@@ -12,3 +12,11 @@ URL: https://flowr-analysis.github.io/flowr/wiki/playground/#c=teSA8LSAy
 .\OT1/cmr/m/n/10 l
 ! OK.
 l. ......roject[text=all]{main.R, util.R}}\showbox0
+CODE:s <- "50\% of #1 & \_x\_"; cat(s, "\n")|
+CODE:f <- function(a) { a$b[[1]] }|
+CODE:x <- 41 + 1|
+CODE:\textbf|
+CODE:x|
+CODE:|
+HREF: https://flowr-analysis.github.io/flowr/wiki/playground/#c=teCA8LSA0MSArIDEKeSA8LSAy / BUTTON
+BOOKMARK: \376\377\000A\000\040\000\040\000B\000\040\000t\000h\000e\000\040\000c\000o\000d\000e\000\040\000C\000\040\000D

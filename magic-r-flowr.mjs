@@ -2291,7 +2291,7 @@ export function sessionTexts(repl, requests, dir) {
 
 /** the lines of the code of the key mrprefix: its statements, split at each ';' outside strings and brackets */
 export function prefixLines(prefix) {
-	const text = String(prefix ?? '').replace(/\\([%#&_$])/g, '$1');
+	const text = String(prefix ?? '').replace(/\\([%#&_${}])/g, '$1');
 	const out = [];
 	let cur = '', depth = 0, quote = null;
 	for(let i = 0; i < text.length; i++) {
