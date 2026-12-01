@@ -1819,25 +1819,38 @@ function compactOrderTree(name, res, opts) {
 }
 
 /**
- * A tidy tree: each row one level, the leaves side by side in the order of the tree, each parent centered over its
- * children (cm; a node is as wide as its label in \scriptsize, as high as one line).
+ * A tidy tree: each level one row, the leaves side by side in the order of the tree, each parent over its children:
+ * centered, or straight above the middle one of an odd number of at least three (cm; a node is as wide as its label
+ * in \scriptsize, as high as one line). The leaves below the first level alternate between two rows (`stagger`
+ * below each other), so that a leaf in one row may overlap its neighbors in the other and the tree stays narrow.
  */
-function treeLayout(nodes, edges, { gap = 0.22, step = 0.62, char = 0.075 } = {}) {
+function treeLayout(nodes, edges, { gap = 0.3, step = 0.7, stagger = 0.48, apart = 1, char = 0.075 } = {}) {
 	const kids = new Map(nodes.map(n => [n.id, []]));
 	edges.forEach(e => kids.get(e.from).push(e.to));
 	const at = new Map(nodes.map(n => [n.id, { ...n, w: round(Math.max(0.42, n.label[0].length * char + 0.12)), h: 0.42 }]));
-	let next = 0;
+	// the right end of the last leaf in each row, and the place of the last leaf
+	const end = [0, 0];
+	let last = -Infinity, row = 0;
 	const place = (id, depth) => {
 		const n = at.get(id), ks = kids.get(id);
 		ks.forEach(k => place(k, depth + 1));
-		if(ks.length) {
-			n.x = (at.get(ks[0]).x + at.get(ks.at(-1)).x) / 2;
-		} else {
-			n.x = next + n.w / 2;
-			next += n.w + gap;
-		}
 		n.y = -depth * step;
 		n.layer = depth;
+		if(ks.length) {
+			const xs = ks.map(k => at.get(k).x);
+			n.x = xs.length >= 3 && xs.length % 2 ? xs[(xs.length - 1) / 2] : (xs[0] + xs.at(-1)) / 2;
+			return;
+		}
+		const r = depth > 1 ? row : 0;
+		if(depth > 1) {
+			n.x = Math.max(end[r] + gap + n.w / 2, last + apart);
+			n.y -= r * stagger;
+			row = 1 - row;
+		} else {
+			n.x = Math.max(...end) + gap + n.w / 2;
+		}
+		end[r] = n.x + n.w / 2;
+		last = n.x;
 	};
 	place(nodes[0].id, 0);
 	const placed = nodes.map(n => at.get(n.id)).map(n => ({ ...n, x: round(n.x), y: round(n.y) }));
