@@ -1730,6 +1730,12 @@ export function cellOrderTree(name, answer, opts = {}) {
 	return graphText(name, layout(nodes, edges, { ...opts, up: true }), edges);
 }
 
+/** the orders a pattern stands for: each block's cells in every order */
+function expandBlocks(blocks) {
+	const perms = cells => cells.length <= 1 ? [cells] : cells.flatMap((c, i) => perms([...cells.slice(0, i), ...cells.slice(i + 1)]).map(q => [c, ...q]));
+	return blocks.reduce((acc, b) => acc.flatMap(pre => perms(b).map(q => [...pre, ...q])), [[]]);
+}
+
 /**
  * Patterns that cover the orders continuing a branch: a pattern is a sequence of blocks whose cells run in any order
  * (<2, {3, 4}, 5> stands for 2 3 4 5 and 2 4 3 5). Each is, of those that stand only for orders given, the one that
@@ -1772,7 +1778,8 @@ export function orderPatterns(orders) {
  * The order tree, compact: the root is \mrOrderRoot and each cell its number. Below the root are the first cells, and
  * below each of them the cells after which no complete order runs on (dead ends) and few patterns
  * (orderPatterns) of the complete orders that continue it, each one node \mrOrderSeq with the blocks \mrOrderAny.
- * Dead ends further down are not drawn.
+ * Dead ends further down are not drawn. A cell that runs out of order in an order of a node (it uses what a cell
+ * below it provides) is \mrOrderLate, and the nodes of the order top to bottom start with \mrOrderTop.
  */
 function compactOrderTree(name, res, opts) {
 	const count = res.cells?.length ?? 0, root = { kids: new Map() };
@@ -1787,6 +1794,11 @@ function compactOrderTree(name, res, opts) {
 		t.end = order.length === count ? 'done' : 'stuck';
 	}
 	const done = (t, pre) => [...t.end === 'done' ? [pre] : [], ...[...t.kids].flatMap(([c, k]) => done(k, [...pre, c]))];
+	// the cells of an order that run out of order: the last cell before one that provides what it needs lies below it
+	const late = order => order.filter((c, k) => (res.cells?.[c]?.needs ?? []).some(need => {
+		const from = order.slice(0, k).findLast(p => (need.providers ?? []).includes(p));
+		return from !== undefined && from > c;
+	}));
 	const nodes = [{ id: 'run', kind: 'nbroot', label: ['C'], tex: '\\mrOrderRoot', pos: -1 }], edges = [];
 	const add = (parent, id, kind, label, tex) => {
 		nodes.push({ id, kind, label: [label], tex, pos: nodes.length });
@@ -1794,7 +1806,7 @@ function compactOrderTree(name, res, opts) {
 	};
 	for(const [first, t] of root.kids) {
 		const parent = `o${first}`, pool = [], ends = [];
-		add('run', parent, done(t, []).length ? 'nbcell' : 'nbdead', String(first + 1), String(first + 1));
+		add('run', parent, done(t, []).length ? 'nbcell' : 'nbdead', String(first + 1), `${first === 0 && count ? '\\mrOrderTop' : ''}${first + 1}`);
 		for(const [c, k] of t.kids) {
 			// no complete order runs on after it
 			if(!done(k, []).length) {
@@ -1805,9 +1817,15 @@ function compactOrderTree(name, res, opts) {
 		}
 		orderPatterns(pool).forEach((blocks, i) => {
 			const one = blocks.length === 1 && blocks[0].length === 1;
+			// the complete orders of the node: a cell that runs out of order in one of them is marked, and so is the
+			// node of the order top to bottom
+			const full = expandBlocks(blocks).map(o => [first, ...o]);
+			const lateHere = new Set(full.flatMap(late));
+			const cell = c => lateHere.has(c) ? `\\mrOrderLate{${c + 1}}` : String(c + 1);
 			const text = blocks.map(b => b.length > 1 ? `{${b.map(c => c + 1).join(', ')}}` : String(b[0] + 1)).join(', ');
-			const tex = blocks.map(b => b.length > 1 ? `\\mrOrderAny{${b.map(c => c + 1).join(', ')}}` : String(b[0] + 1)).join(', ');
-			add(parent, `${parent}-s${i}`, 'nbseq', one ? text : `<${text}>`, one ? tex : `\\mrOrderSeq{${tex}}`);
+			const tex = blocks.map(b => b.length > 1 ? `\\mrOrderAny{${b.map(cell).join(', ')}}` : cell(b[0])).join(', ');
+			const top = full.some(o => o.every((c, k) => c === k));
+			add(parent, `${parent}-s${i}`, 'nbseq', one ? text : `<${text}>`, `${top ? '\\mrOrderTop' : ''}${one ? tex : `\\mrOrderSeq{${tex}}`}`);
 		});
 		// the dead ends last
 		ends.forEach(c => add(parent, `${parent}-${c}`, 'nbdead', String(c + 1), String(c + 1)));

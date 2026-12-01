@@ -1041,11 +1041,18 @@ test('the orders of a notebook as a tree, and its cell graph as a dataflow graph
 	const small = m.cellOrderTree('t', { 'cell-order': { results: [{ cells: [{}, {}, {}, {}, {}], orders: ex, more: false }] } }, { compact: true });
 	assert.match(small, /\{run\}\{[\d.-]+\}\{[\d.-]+\}\{nbroot\}\{\\mrOrderRoot\}/);
 	for(const seq of ['2, \\mrOrderAny{3, 4}, 5', '5, 2, \\mrOrderAny{3, 4}', '\\mrOrderAny{1, 2}, \\mrOrderAny{3, 4}', '2, 4, 1, 3', '4, 1, 3, 5', '1, \\mrOrderAny{3, 4}, 5']) {
-		assert.ok(small.includes(`{nbseq}{\\mrOrderSeq{${seq}}}`), seq);
+		assert.ok(small.includes(`\\mrOrderSeq{${seq}}}`), seq);
 	}
 	assert.equal(small.match(/\{nbdead\}\{5\}/g)?.length, 1);
 	assert.equal(small.match(/\{nbcell\}/g)?.length, 3);
 	assert.deepEqual(m.orderPatterns([[2, 3], [3, 2], [1]]), [[[2, 3]], [[1]]]);
+	// C3 needs data of C2 or C4: after C4 it runs out of order; the nodes of 1 2 3 4 5 have the mark top to bottom
+	const needs = [{}, {}, { needs: [{ name: 'data', providers: [1, 3] }] }, {}, {}];
+	const marked = m.cellOrderTree('t', { 'cell-order': { results: [{ cells: needs, orders: ex, more: false }] } }, { compact: true });
+	assert.ok(marked.includes('{nbseq}{\\mrOrderSeq{4, 1, \\mrOrderLate{3}, 5}}'));
+	assert.ok(marked.includes('{nbseq}{\\mrOrderTop\\mrOrderSeq{2, \\mrOrderAny{\\mrOrderLate{3}, 4}, 5}}'));
+	assert.ok(marked.includes('{nbcell}{\\mrOrderTop1}'));
+	assert.equal(marked.match(/mrOrderTop/g).length, 2);
 	const graph = { vertexInformation: [[0, { tag: 'vdef' }], [1, { tag: 'use' }]], edgeInformation: [[1, [[0, { types: 1 }]]]] };
 	const cells = m.cellGraph('g', { 'cell-order': { results: [{ graph }] }, 'location-map': { map: { ids: { 0: [0, [1, 1, 1, 1]], 1: [0, [2, 1, 2, 1]] } } } }, ['x <- 1', 'x'], { files });
 	assert.match(cells, /\\mrGraphGroup\{A\}/);

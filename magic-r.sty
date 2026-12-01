@@ -992,6 +992,10 @@
 \newcommand\mrOrderRoot{\(C\)}
 \newcommand\mrOrderSeq[1]{\(\langle\)#1\(\rangle\)}
 \newcommand\mrOrderAny[1]{\(\{\)#1\(\}\)}
+% in a compact order tree: a cell that runs out of order in an order of its node (#1 its number), in the color of
+% the state, with a dot; and the mark of the nodes of the order top to bottom, a check mark
+\newcommand\mrOrderLate[1]{\textcolor{mrcelloutoforder}{#1\kern.04em\raisebox{.8ex}{\scalebox{.55}{\(\bullet\)}}}}
+\newcommand\mrOrderTop{\tikz[baseline=0pt,line width=.75pt,line cap=round,line join=round]\draw[mrcelltop](0,.5ex)--(.35ex,.1ex)--(.95ex,1.05ex);\,}
 % #1 kind, #2 the whole path, from an anchor of one node to one of the other
 \newcommand\mrGraphPath[2]{\global\expandafter\let\csname mr@gl@#1\endcsname\@empty
   \path[mr edge,mr #1,rounded corners=1.5pt] #2;}
