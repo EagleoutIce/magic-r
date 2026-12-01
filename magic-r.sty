@@ -983,6 +983,8 @@
 \newcommand\mrGraphLine[1]{\,\textcolor{gray!55}{\tiny l.\,#1}}
 % what a vertex reads or calls of R itself, below its label
 \newcommand\mrGraphBuiltin[1]{\\[-1pt]\textcolor{gray!80}{\tiny#1}}
+% below a cell where a collapsed order tree ends: the set of the cells left (#1) and how many complete orders run them (#2)
+\newcommand\mrGraphRest[2]{\\[-1pt]\textcolor{gray!80}{\tiny\(\{\)#1\(\}\colon\)\,#2}}
 % #1 kind, #2 the whole path, from an anchor of one node to one of the other
 \newcommand\mrGraphPath[2]{\global\expandafter\let\csname mr@gl@#1\endcsname\@empty
   \path[mr edge,mr #1,rounded corners=1.5pt] #2;}
@@ -1398,10 +1400,12 @@
 % laid out by the script, drawn with TikZ (package option graphs)
 % the keys of a graph: legend (default: the option graphs-legend), lines (the line of its code in every
 % node, default: the option graphs-lines), rowsep (the least distance of its rows in cm, more where
-% edges run sideways); all others are options of TikZ
+% edges run sideways), collapse (an order tree ends after that many cells, each cell there with the set of
+% the cells left and how many complete orders run them); all others are options of TikZ
 \bool_new:N \l__mr_legend_bool
 \bool_new:N \l__mr_glines_bool
 \tl_new:N \l__mr_rowsep_tl
+\tl_new:N \l__mr_gcollapse_tl
 \clist_new:N \l__mr_tikz_clist
 \bool_new:N \l__mr_mermaid_bool
 \tl_new:N \l__mr_gfun_tl
@@ -1413,6 +1417,7 @@
     lines .bool_set:N = \l__mr_glines_bool ,
     lines .default:n = true ,
     rowsep .tl_set:N = \l__mr_rowsep_tl ,
+    collapse .tl_set:N = \l__mr_gcollapse_tl ,
     flowr .tl_set:N = \l__mr_instance_tl ,
     function .tl_set:N = \l__mr_gfun_tl ,
     mermaid .code:n = { \bool_set_true:N \l__mr_mermaid_bool \tl_set:Nn \l__mr_mermaid_tl {#1} } ,
@@ -1440,6 +1445,7 @@
         #1- \l_tmpb_str \tl_if_empty:NF \l__mr_gfun_tl { - \tl_to_str:N \l__mr_gfun_tl }
         \tl_if_empty:NF \l__mr_instance_tl { - \str_range:Nnn \l_tmpa_str { 1 } { 8 } }
         \bool_if:NT \l__mr_glines_bool { -lines }
+        \tl_if_empty:NF \l__mr_gcollapse_tl { -c \tl_to_str:N \l__mr_gcollapse_tl }
       }
     \bool_if:NTF \l__mr_mermaid_bool
       {
@@ -1462,6 +1468,7 @@
             , ~ "rowsep": " \tl_to_str:N \l__mr_rowsep_tl "
             \tl_if_empty:NF \l__mr_gfun_tl { , ~ "function": " \tl_to_str:N \l__mr_gfun_tl " }
             \bool_if:NT \l__mr_glines_bool { , ~ "lines": true }
+            \tl_if_empty:NF \l__mr_gcollapse_tl { , ~ "collapse": " \tl_to_str:N \l__mr_gcollapse_tl " }
           }
         \bool_if:NTF \l__mr_legend_bool { \mr@legendtrue } { \mr@legendfalse }
         \cs_if_exist:cTF { mr@graph@ \l__mr_gname_tl }

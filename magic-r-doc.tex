@@ -729,6 +729,8 @@ to the functions of R. Their keys:
 \item \key[flowr]<graph key>{mermaid}\TT{=text} instead of the graph a link to flowR's own drawing of it on
   \href{https://mermaid.live}{mermaid.live} (default text \TT{mermaid.live}), made from the current code,
 \item \key[flowr]<graph key>{function}\TT{=name} only what a function calls, for the call graph,
+\item \key[flowr]<graph key>{collapse}\TT{=n} an order tree ends after \TT{n} cells, and a cell there shows the set of
+  the cells left and how many complete orders run them (\cmd[flowr]{mrGraphRest} typesets it),
 \item \key[flowr]<graph key>{flowr}\TT{=flowr} another flowR for this graph (\cref{sec:backends}),
 \item any other key is an option of TikZ, e.g.\ \TT{scale=.7,transform shape}.
 \end{description}
