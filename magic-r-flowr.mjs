@@ -358,7 +358,7 @@ export function queryCommand(queries, file) {
  */
 export class Repl {
 	constructor(name, argv, { timeout, mount, engine = 'lax', cache, identity, home } = {}) {
-		Object.assign(this, { name, argv, timeout, mount, cache, identity, engineName: engine, engine: ENGINES[engine], fixedHome: home });
+		Object.assign(this, { name, argv, timeout, mount, cache, identity, engineName: engine, engine: ENGINES[engine], fixedHome: home, config: {} });
 		if(!this.engine) {
 			throw new Error(`unknown engine ${engine}`);
 		}
@@ -408,8 +408,24 @@ export class Repl {
 				writeVersion(this.cache, key, { version: this.cachedVersion, engine: this.engine });
 			}
 		}
-		this.answerKey = key && JSON.stringify([id, this.cachedVersion, this.engine]);
+		this.baseKey = key && JSON.stringify([id, this.cachedVersion, this.engine]);
 		return this.cachedVersion;
+	}
+	/** what answers of this flowR are cached under, its configuration included once the document sets one */
+	get answerKey() {
+		return this.baseKey && (Object.keys(this.config).length ? JSON.stringify([this.baseKey, this.config]) : this.baseKey);
+	}
+	set answerKey(key) {
+		this.baseKey = key;
+	}
+	/** the configuration flowR runs with, on top of its defaults (\\mrFlowrConfig) */
+	configure(config) {
+		this.config = config ?? {};
+		return this;
+	}
+	/** how the command line of flowR passes the configuration */
+	configArgs() {
+		return Object.keys(this.config).length ? ['--config-json', JSON.stringify(this.config)] : [];
 	}
 	askVersion() {
 		const tmp = os.tmpdir();
@@ -479,13 +495,13 @@ export class Repl {
 		return list;
 	}
 	command(cmds, dir) {
-		return [...this.prefix(dir), ...this.engine, '--no-ansi', '-e', cmds.join(';')];
+		return [...this.prefix(dir), ...this.engine, ...this.configArgs(), '--no-ansi', '-e', cmds.join(';')];
 	}
 	/** what flowR's REPL prints for the commands, as text; rcode: it may run R (the r-shell engine) */
 	raw(cmds, dir, rcode = false) {
 		const engine = rcode ? ['--default-engine', 'r-shell', '--r-session-access'] : this.engine;
 		// flowR writes its messages ('the command ... is unknown') to stderr, the answers to stdout
-		const res = run([...this.prefix(dir), ...engine, '--no-ansi', '-e', cmds.join(';')], { cwd: this.home(dir), timeout: this.timeout, merged: true, env: this.env(engine) });
+		const res = run([...this.prefix(dir), ...engine, ...this.configArgs(), '--no-ansi', '-e', cmds.join(';')], { cwd: this.home(dir), timeout: this.timeout, merged: true, env: this.env(engine) });
 		if(res.status !== 0 && !res.stdout) {
 			throw new Error(`${this.name}: ${texMessage((res.stderr || '').split('\n').find(l => l.trim()) ?? `exit code ${res.status}`)}`);
 		}
@@ -756,6 +772,14 @@ export const REQUEST_MARK = /^## magic-r request (\{.*\})\s*$/;
 export const INDENT_MARK = /^## magic-r indent ([\d,]+)\s*$/;
 // a listing whose lines that read, write, ... are marked (option dependencies, key mrdependencies)
 export const DEPENDENCIES_MARK = /^## magic-r dependencies\s*$/;
+/** a part of flowR's configuration (\\mrFlowrConfig), merged with the others into the one flowR runs with */
+export const CONFIG_MARK = /^## magic-r config (\{.*\})\s*$/;
+
+/** `b` merged into `a`, objects key by key, anything else replaced */
+export function mergeConfig(a, b) {
+	const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+	return object(a) && object(b) ? Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => [k, k in b ? mergeConfig(a[k], b[k]) : a[k]])) : b;
+}
 // the code of a file of the key mrsource, which the listing runs after: its lines up to source-end
 export const SOURCE_MARK = /^## magic-r source (.+?)\s*$/;
 export const SOURCE_END = /^## magic-r source-end\s*$/;
@@ -768,7 +792,7 @@ export function blockOf(blocks, ref) {
 /** the blocks of the code, each with its label, and the requests of the document */
 export function parseCode(code) {
 	const blocks = [], requests = [];
-	let cur, src;
+	let cur, src, config = {};
 	code.split(/\r?\n/).forEach(line => {
 		// the lines of a file are code, whatever they look like
 		if(src) {
@@ -779,8 +803,12 @@ export function parseCode(code) {
 			}
 			return;
 		}
-		const m = BLOCK_MARK.exec(line), label = LABEL_MARK.exec(line), req = REQUEST_MARK.exec(line), scope = SCOPE_MARK.exec(line);
-		if(m) {
+		const m = BLOCK_MARK.exec(line), label = LABEL_MARK.exec(line), req = REQUEST_MARK.exec(line), scope = SCOPE_MARK.exec(line), conf = CONFIG_MARK.exec(line);
+		if(conf) {
+			try {
+				config = mergeConfig(config, JSON.parse(conf[1]));
+			} catch{ /* not one of ours */ }
+		} else if(m) {
 			blocks.push(cur = { id: m[1], lines: [] });
 		} else if(label && cur) {
 			cur.label = label[1];
@@ -804,7 +832,7 @@ export function parseCode(code) {
 			blocks.push(cur = { id: '0', lines: [line] });
 		}
 	});
-	return { blocks, requests };
+	return { blocks, requests, config };
 }
 
 /** the error of a query in an answer, readable; flowR's 'At least one request must be set' means no R file */
@@ -1574,7 +1602,7 @@ export function graphText(name, nodes, edges) {
 
 export const LEGEND_NAMES = { cgmain: 'top level', cgfun: 'function', cgbuiltin: 'R fn', vdef: 'definition', fdef: 'function', use: 'use', value: 'value', fcall: 'call', entry: 'entry',
 	block: 'block', branch: 'condition', exit: 'exit', reads: 'reads', definedBy: 'defined by', calls: 'calls',
-	returns: 'returns', argument: 'argument', flow: 'flow', cond: 'branch (T, F)', back: 'loop', body: 'body', dead: 'unreachable', unreach: 'after a return', cgcall: 'calls', forces: 'forces',
+	returns: 'returns', rebuilds: 'builds on itself', argument: 'argument', flow: 'flow', cond: 'branch (T, F)', back: 'loop', body: 'body', dead: 'unreachable', unreach: 'after a return', cgcall: 'calls', forces: 'forces',
 	nbstart: 'start', nbcell: 'cell', nbdone: 'all ran', nbstuck: 'stuck', then: 'then' };
 /**
  * Where the legend of a graph goes: \mrGraphLegendAt{x}{y} (its top left corner, cm) in a corner of the
@@ -1636,7 +1664,7 @@ export function dataflowGraph(name, answer, lines, opts = {}) {
 	const ids = new Set(nodes.map(n => n.id)), edges = [];
 	for(const [from, es] of g.edges) {
 		for(const [to, types] of es) {
-			const kind = Object.entries(EDGE).find(([, bit]) => types & bit)?.[0];
+			const kind = opts.rebuilds?.has(`${from}->${to}`) ? 'rebuilds' : Object.entries(EDGE).find(([, bit]) => types & bit)?.[0];
 			if(kind && ids.has(`v${from}`) && ids.has(`v${to}`)) {
 				edges.push({ from: `v${from}`, to: `v${to}`, kind });
 			}
@@ -1647,10 +1675,18 @@ export function dataflowGraph(name, answer, lines, opts = {}) {
 	return graphText(name, placed, edges);
 }
 
-/** the cell graph of a notebook, a dataflow graph of what its cells read of each other, each cell framed */
+/**
+ * The cell graph of a notebook, a dataflow graph of what its cells read of each other, each cell framed. A cell that
+ * reads what it binds itself (`x <- x + 1`) has a self-loop, an edge from the read to its own binding drawn as rebuilds.
+ */
 export function cellGraph(name, answer, lines, opts = {}) {
-	const graph = answer?.['cell-order']?.results?.[0]?.graph;
-	return graph ? dataflowGraph(name, { dataflow: { graph }, 'location-map': answer['location-map'] }, lines, opts) : undefined;
+	const res = answer?.['cell-order']?.results?.[0];
+	if(!res?.graph) {
+		return undefined;
+	}
+	const rebuilds = new Set((res.hazards ?? []).filter(h => h.kind === 'accumulates')
+		.flatMap(h => (res.cells?.[h.cell]?.effects ?? []).filter(e => 'binds' in e && e.id !== undefined).map(e => `${h.need.id}->${e.id}`)));
+	return dataflowGraph(name, { dataflow: { graph: res.graph }, 'location-map': answer['location-map'] }, lines, { ...opts, rebuilds });
 }
 
 /**
@@ -2372,7 +2408,7 @@ function listingPlayground(r, blocks) {
 		[r.main, project[0]?.name].map(n => String(n ?? '')).find(n => /^[\w.-]+$/.test(n)))}}`];
 }
 
-const REQUESTS = {
+export const REQUESTS = {
 	dataflow:       (r, flowr) => [dataflowQuery(flowr), { type: 'location-map' }],
 	'call-graph':   () => [{ type: 'call-graph' }, { type: 'location-map' }],
 	// a link to the graph on mermaid.live, as flowR's REPL gives it
@@ -2383,7 +2419,8 @@ const REQUESTS = {
 	lint:           r => [{ type: 'linter', ...Array.isArray(r.rules) && r.rules.length ? { rules: r.rules } : {} }],
 	arrows:         (r, flowr) => [dataflowQuery(flowr), { type: 'location-map' }],
 	// the listings of a notebook (block 'a,b,c') are its cells, the session the order they ran in
-	notebook:       r => [{ type: 'cell-order', cells: notebookCells(r), session: notebookSession(r), orders: 16 }],
+	notebook:       (r, flowr) => [{ type: 'cell-order', cells: notebookCells(r), session: notebookSession(r), orders: 16 },
+		...r.counts && countsOrders(flowr) ? ASSUMPTIONS.map(([runs, moves]) => ({ type: 'cell-order', cells: notebookCells(r), runs, moves })) : []],
 	// the cell graph is a dataflow graph (what the cells read of each other), drawn as one, each cell framed
 	'cell-graph':   r => [{ type: 'cell-order', cells: notebookCells(r), graph: true }, { type: 'location-map' }],
 	'cell-orders':  r => [{ type: 'cell-order', cells: notebookCells(r), orders: Number(r.limit) > 0 ? Number(r.limit) : 16 }]
@@ -2427,7 +2464,27 @@ export function notebookTexts(r, answer) {
 	const runs = i => session.flatMap((c, k) => c === i ? [k + 1] : []).join(',');
 	return [...names.map((n, i) => `\\mrNotebookCell{${r.name}}{${n}}{${states.get(i)?.state ?? ''}}{${texText(top(i))}}{${texText(why(states.get(i)))}}{${runs(i)}}`),
 		...session.map((c, k) => `\\mrNotebookRun{${r.name}}{${name(c)}}{${session.lastIndexOf(c) === k ? states.get(c)?.state ?? '' : ''}}`),
-		`\\mrNotebookTop{${r.name}}{${[...failing.keys()].map(name).join(',')}}{${failing.size > 0 ? order.map(name).join(',') : ''}}`];
+		`\\mrNotebookTop{${r.name}}{${[...failing.keys()].map(name).join(',')}}{${failing.size > 0 ? order.map(name).join(',') : ''}}`,
+		...r.counts ? ASSUMPTIONS.flatMap(([runs, moves], k) => {
+			const c = answer['cell-order'].results[k + 1];
+			return c ? [`\\mrNotebookCount{${r.name}}{${runs}}{${moves}}{${c.count}}{${c.possible ?? ''}}`] : [];
+		}) : []];
+}
+
+/** how often cells run and how an order moves from cell to cell, flowR's names, each pair asked for by the notebook key counts */
+export const ASSUMPTIONS = ['once', 'at-most-once', 'at-least-once', 'any'].flatMap(runs => ['any', 'never-jump-back', 'never-jump-ahead', 'blocks'].map(moves => [runs, moves]));
+
+/** whether the cell-order query of the flowR takes how cells run (`runs`, `moves`), asked once per flowR */
+function countsOrders(flowr) {
+	if(flowr?.countsOrders === undefined && flowr?.exec) {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'magic-r-'));
+		try {
+			flowr.countsOrders = knowsQuery(flowr, { type: 'cell-order', cells: [{ from: 1, to: 1 }], runs: 'once', moves: 'any' }, dir);
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	}
+	return flowr?.countsOrders === true;
 }
 
 /** the requests that need flowR's cell-order query */
@@ -3615,7 +3672,8 @@ export async function packageEntries(backend, wanted, opts, dir) {
 }
 
 export async function documentText(backend, code, opts, dir) {
-	const { blocks, requests } = parseCode(code);
+	const { blocks, requests, config } = parseCode(code);
+	backend.configure?.(config);
 	const web = backend instanceof Web;
 	let todo;
 	try {

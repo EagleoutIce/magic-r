@@ -891,6 +891,8 @@
   mr calls/.style={draw=mrg-call!70,line width=.6pt}, mr returns/.style={densely dashed},
   mr argument/.style={densely dotted,draw=gray!50},
   mr flow/.style={}, mr cond/.style={}, mr back/.style={densely dashed},
+  % a cell that reads what it binds itself: each run again builds on its own result
+  mr rebuilds/.style={densely dashed,draw=mrcellrepeated,line width=.6pt},
   mr body/.style={densely dotted,draw=mrg-def!60}, mr unreach/.style={densely dotted,draw=gray!35},
   % the call graph: all edges are calls, the color of the code; in the control flow graph, the place
   % where a function forces an argument leads into it (R computes arguments when they are needed)
@@ -904,12 +906,12 @@
 % #3 the legend (dataflow graphs): what the shapes and the edges of the graph mean
 \def\mr@drawgraph#1#2#3{\begin{tikzpicture}[mr graph,#1]\mr@glreset#2#3\end{tikzpicture}}
 \def\mr@glkinds{vdef,fdef,use,value,fcall,entry,block,branch,exit,dead,cgmain,cgfun,cgbuiltin,nbstart,nbcell,nbdone,nbstuck}
-\def\mr@gledges{reads,definedBy,calls,returns,argument,flow,cond,back,body,unreach,cgcall,forces,then}
+\def\mr@gledges{reads,rebuilds,definedBy,calls,returns,argument,flow,cond,back,body,unreach,cgcall,forces,then}
 \def\mr@glreset{\edef\mr@t{\mr@glkinds,\mr@gledges}%
   \@for\mr@t:=\mr@t\do{\global\expandafter\let\csname mr@gl@\mr@t\endcsname\relax}}
 \def\mr@glname@vdef{definition}\def\mr@glname@fdef{function}\def\mr@glname@use{use}
 \def\mr@glname@value{value}\def\mr@glname@fcall{call}\def\mr@glname@reads{reads}
-\def\mr@glname@definedBy{defined by}\def\mr@glname@calls{calls}\def\mr@glname@returns{returns}
+\def\mr@glname@rebuilds{builds on itself}\def\mr@glname@definedBy{defined by}\def\mr@glname@calls{calls}\def\mr@glname@returns{returns}
 \def\mr@glname@argument{argument}\def\mr@glname@entry{entry}\def\mr@glname@block{block}
 \def\mr@glname@branch{condition}\def\mr@glname@exit{exit}\def\mr@glname@flow{flow}
 \def\mr@glname@cond{branch (T, F)}\def\mr@glname@back{loop}\def\mr@glname@body{body}\def\mr@glname@cgcall{calls}\def\mr@glname@forces{forces}\def\mr@glname@dead{unreachable}\def\mr@glname@unreach{after a return}
@@ -1263,7 +1265,51 @@
         \int_gadd:Nn \mr@col { \str_count:N \l__mr_tmp_str }
       }
   }
+
+% the configuration of flowR (\mrFlowrConfig): each key goes to the code file as one line
+% '## magic-r config {...}', a dotted path of the configuration with its value, which
+% magic-r-flowr.mjs merges and hands flowR; keys of the preamble wait for the file to open
+\seq_new:N \g__mr_config_seq
+\seq_new:N \l__mr_config_seq
+\tl_new:N \l__mr_config_tl
+\cs_new_protected:Npn \__mr_config:nn #1#2
+  {
+    \seq_set_split:Nnn \l__mr_config_seq { . } {#1}
+    \seq_reverse:N \l__mr_config_seq
+    \regex_match:nnTF { \A(-?\d+(\.\d+)?|true|false)\Z } {#2}
+      { \tl_set:Ne \l__mr_config_tl { \tl_to_str:n {#2} } }
+      { \tl_set:Ne \l__mr_config_tl { " \tl_to_str:n {#2} " } }
+    \seq_map_inline:Nn \l__mr_config_seq
+      { \tl_set:Ne \l__mr_config_tl { \c_left_brace_str " \tl_to_str:n {##1} " : \exp_not:V \l__mr_config_tl \c_right_brace_str } }
+    \bool_if:NTF \g__mr_capture_bool
+      { \iow_now:Ne \g__mr_code_iow { \c_hash_str \c_hash_str \c_space_tl magic-r~config~ \l__mr_config_tl } }
+      { \seq_gput_right:NV \g__mr_config_seq \l__mr_config_tl }
+  }
+\cs_generate_variant:Nn \__mr_config:nn { ne , Vn }
+\cs_new_eq:NN \mr@flowrconfig \__mr_config:nn
+\cs_new_eq:NN \mr@flowrconfig@ne \__mr_config:ne
+\cs_new_eq:NN \mr@flowrconfig@Vn \__mr_config:Vn
+\AtBeginDocument
+  {
+    \bool_if:NT \g__mr_capture_bool
+      { \seq_map_inline:Nn \g__mr_config_seq { \iow_now:Ne \g__mr_code_iow { \c_hash_str \c_hash_str \c_space_tl magic-r~config~ #1 } } }
+  }
+% the words of the keys for how often cells run and how an order moves, as flowR names them
+\cs_new:Npn \mr@runsvalue #1
+  { \str_case:nnF {#1} { { exactly~once } { once } { at~most~once } { at-most-once } { at~least~once } { at-least-once } { any~number~of~times } { any } } {#1} }
+\cs_new:Npn \mr@movesvalue #1
+  { \str_case:nnF {#1} { { any~order } { any } { never~jump~back } { never-jump-back } { never~jump~ahead } { never-jump-ahead } { in~blocks } { blocks } } {#1} }
 \ExplSyntaxOff
+% \mrFlowrConfig{runs per cell=at least once, moves=in blocks, counted orders=512, solver.slicing.threshold=20}:
+% how flowR analyzes, any other key a dotted path of flowR's configuration
+\pgfkeys{/magic-r/flowr config/.is family, /magic-r/flowr config/.cd,
+  runs per cell/.code={\mr@flowrconfig@ne{notebook.runsPerCell.code}{\mr@runsvalue{#1}}},
+  runs per inline cell/.code={\mr@flowrconfig@ne{notebook.runsPerCell.inline}{\mr@runsvalue{#1}}},
+  moves/.code={\mr@flowrconfig@ne{notebook.moves}{\mr@movesvalue{#1}}},
+  inline cells/.code={\mr@flowrconfig{notebook.inlineCells}{#1}},
+  counted orders/.code={\mr@flowrconfig{notebook.countedOrders}{#1}},
+  .unknown/.code={\mr@flowrconfig@Vn\pgfkeyscurrentname{#1}}}
+\newcommand*\mrFlowrConfig[1]{\pgfkeys{/magic-r/flowr config/.cd,#1}}
 % only the escapes of the default 'escapeinside={!*}{*!}' are read: not those of another
 % escapeinside or escapechar, of mathescape (math mode), or of texcl (comments); after an
 % escape of escapeinside, listings ends a conditional ('\fi'), not after one of texcl
@@ -1486,6 +1532,7 @@
 \tl_new:N \l__mr_nbtreeat_tl
 \bool_new:N \l__mr_nbcompact_bool
 \bool_new:N \l__mr_nbarrows_bool
+\bool_new:N \l__mr_nbcounts_bool
 \tl_new:N \l__mr_nblabel_tl
 \tl_new:N \l__mr_nbcelllabel_tl
 \keys_define:nn { magic-r / notebook }
@@ -1498,6 +1545,9 @@
     compact .bool_set:N = \l__mr_nbcompact_bool ,
     compact .default:n = true ,
     arrows  .bool_set:N = \l__mr_nbarrows_bool ,
+    % counts: how many orders run under each assumption on how cells run (\mrNotebookOrders)
+    counts  .bool_set:N = \l__mr_nbcounts_bool ,
+    counts  .default:n = true ,
     arrows  .default:n = true ,
     numbers .choices:nn = { none , cell , continue , file } { \tl_set_eq:NN \l__mr_nbnumbers_tl \l_keys_choice_tl } ,
     play    .choices:nn = { notebook , cells , none } { \tl_set_eq:NN \l__mr_nbplay_tl \l_keys_choice_tl } ,
@@ -1532,6 +1582,7 @@
         , ~ "session":" \tl_to_str:V \l__mr_nbsession_tl "
         \str_if_eq:VnT \l__mr_nbplay_tl { notebook } { , ~ "play":" \l__mr_nbstyle_tl " }
         \bool_if:NT \l__mr_nbarrows_bool { , ~ "arrows": true }
+        \bool_if:NT \l__mr_nbcounts_bool { , ~ "counts": true }
       }
     \group_end:
   }
@@ -1860,6 +1911,35 @@
 % the state of a cell (for its frame) and when it ran, empty before flowR answered
 \NewExpandableDocumentCommand \mrCellStateName { m m } { \cs_if_exist_use:c { mr@nbstate@ #1 @ #2 } }
 \NewExpandableDocumentCommand \mrCellRuns { m m } { \cs_if_exist_use:c { mr@nbruns@ #1 @ #2 } }
+% how many orders of notebook #1 run (#4) and there are at all (#5, empty if endless) as its
+% cells run as often as #2 says and move as #3 does, flowR's names of both
+\NewDocumentCommand \mrNotebookCount { m m m m m }
+  {
+    \tl_gset:cn { mr@nbcount@ #1 @ #2 @ #3 } {#4}
+    \tl_gset:cn { mr@nbpossible@ #1 @ #2 @ #3 } { \tl_if_empty:nTF {#5} { \ensuremath { \infty } } {#5} }
+  }
+% \mrNotebookOrders[runs=at least once, moves=in blocks]{notebook}: how many of its orders run, by the
+% notebook key counts; \mrNotebookPossibleOrders the same for how many there are at all
+\keys_define:nn { magic-r / orders }
+  {
+    runs  .code:n = \tl_set:Ne \l__mr_ordruns_tl { \mr@runsvalue {#1} } ,
+    moves .code:n = \tl_set:Ne \l__mr_ordmoves_tl { \mr@movesvalue {#1} } ,
+  }
+\tl_new:N \l__mr_ordruns_tl
+\tl_new:N \l__mr_ordmoves_tl
+\cs_new_protected:Npn \__mr_orders:nnn #1#2#3
+  {
+    \group_begin:
+    \tl_set:Nn \l__mr_ordruns_tl { once }
+    \tl_set:Nn \l__mr_ordmoves_tl { any }
+    \keys_set:nn { magic-r / orders } {#2}
+    \tl_if_exist:cTF { mr@nb #1 @ #3 @ \l__mr_ordruns_tl @ \l__mr_ordmoves_tl }
+      { \tl_use:c { mr@nb #1 @ #3 @ \l__mr_ordruns_tl @ \l__mr_ordmoves_tl } }
+      { \mr@nb@unknown { \mrNotebookUnknown } }
+    \group_end:
+  }
+\NewDocumentCommand \mrNotebookOrders { O{} m } { \__mr_orders:nnn { count } {#1} {#2} }
+\NewDocumentCommand \mrNotebookPossibleOrders { O{} m } { \__mr_orders:nnn { possible } {#1} {#2} }
 \NewDocumentCommand \mrNotebookTop { m m m }
   {
     \cs_gset:cpn { mr@nbtop@ #1 } { \mrNotebookVerdict {#2} {#3} }

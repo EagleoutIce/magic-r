@@ -111,6 +111,17 @@ test('command lines and options', () => {
 	assert.throws(() => m.parseArgs(['--flowr']), /needs a value/);
 });
 
+test('the configuration of flowR: the config lines merged, handed flowR, and part of the cache key', () => {
+	const { config } = m.parseCode('## magic-r config {"notebook":{"runsPerCell":{"code":"any"}}}\n## magic-r config {"notebook":{"moves":"blocks","runsPerCell":{"inline":"once"}}}\nx');
+	assert.deepEqual(config, { notebook: { runsPerCell: { code: 'any', inline: 'once' }, moves: 'blocks' } });
+	const repl = new m.Repl('node', ['flowr'], { engine: 'default' });
+	repl.answerKey = 'k';
+	assert.deepEqual(repl.command(['x'], '/tmp'), ['flowr', '--no-ansi', '-e', 'x']);
+	repl.configure(config);
+	assert.deepEqual(repl.command(['x'], '/tmp'), ['flowr', '--config-json', JSON.stringify(config), '--no-ansi', '-e', 'x']);
+	assert.notEqual(repl.answerKey, 'k');
+});
+
 test('blocks of the code', () => {
 	const blocks = m.parseCode('x\n## magic-r block 3\na\n\nb\n## magic-r block 7\nc').blocks;
 	assert.deepEqual(blocks, [{ id: '0', lines: ['x'] }, { id: '3', lines: ['a', '', 'b'] }, { id: '7', lines: ['c'] }]);
@@ -489,6 +500,16 @@ test('the linter marks the columns of its findings, backtick names link at their
 		'\\mrNotebookRun{run}{C1}{up to date}', '\\mrNotebookRun{run}{C3}{}', '\\mrNotebookRun{run}{C2}{up to date}', '\\mrNotebookRun{run}{C4}{stale}', '\\mrNotebookRun{run}{C3}{out of order}',
 		'\\mrNotebookTop{run}{C2}{C1,C3,C2,C4}'
 	]);
+	// the key counts: one more cell-order query per assumption on how cells run, and its count
+	const counted = { ...nb, counts: true };
+	assert.equal(m.REQUESTS.notebook(counted, { countsOrders: false }).length, 1);
+	const asked = m.REQUESTS.notebook(counted, { countsOrders: true });
+	assert.equal(asked.length, 1 + m.ASSUMPTIONS.length);
+	assert.deepEqual(asked[2], { type: 'cell-order', cells: asked[0].cells, runs: 'once', moves: 'never-jump-back' });
+	const countAnswer = { 'cell-order': { results: [nbAnswer['cell-order'].results[0], ...m.ASSUMPTIONS.map((_, k) => ({ count: k, possible: k < 4 ? 24 : undefined }))] } };
+	const texts = m.notebookTexts(counted, countAnswer);
+	assert.ok(texts.includes('\\mrNotebookCount{run}{once}{any}{0}{24}'));
+	assert.ok(texts.includes('\\mrNotebookCount{run}{any}{blocks}{15}{}'));
 	// the arrows of a notebook: from the read of a cell to where another cell binds the name, beside the code
 	const facts = { cells: [
 		{ needs: [{ name: 'total', range: [1, 7, 1, 11], providers: [1] }, { name: 'n', range: [1, 13, 1, 13], providers: [0], soft: true }], effects: [] },
@@ -1018,6 +1039,10 @@ test('the orders of a notebook as a tree, and its cell graph as a dataflow graph
 	const cells = m.cellGraph('g', { 'cell-order': { results: [{ graph }] }, 'location-map': { map: { ids: { 0: [0, [1, 1, 1, 1]], 1: [0, [2, 1, 2, 1]] } } } }, ['x <- 1', 'x'], { files });
 	assert.match(cells, /\\mrGraphGroup\{A\}/);
 	assert.match(cells, /\\mrGraphGroup\{B\}/);
+	const loop = { vertexInformation: [[0, { tag: 'use' }], [1, { tag: 'vdef' }]], edgeInformation: [[0, [[1, { types: 1 }]]]] };
+	const hazards = [{ kind: 'accumulates', cell: 0, need: { id: 0 } }];
+	const rebuilt = m.cellGraph('g', { 'cell-order': { results: [{ graph: loop, hazards, cells: [{ effects: [{ binds: { name: 'x' }, id: 1 }] }] }] }, 'location-map': { map: { ids: { 0: [0, [1, 6, 1, 6]], 1: [0, [1, 1, 1, 1]] } } } }, ['x <- x + 1'], { files: [files[0]] });
+	assert.match(rebuilt, /\\mrGraphPath\{rebuilds\}/);
 });
 
 test('a session of flowR\'s REPL: each input with what flowR prints for it', () => {

@@ -337,6 +337,11 @@ A copy of the package in a folder of the project needs no change of \TT{TEXINPUT
   image of docker (\cref{sec:backends}).
 \item \option[flowr]{flowr-version}{} the version flowR must have: \TT{2.17.14} exactly, or a bound such as
   \TT{>=2.15} or \TT{<3}. An exact version switches flowR to that version (\cref{sec:backends}).
+\item \cmd[flowr]{mrFlowrConfig}\TT{\{runs per cell=at least once, moves=in blocks, counted orders=512\}} configures flowR
+  with pgfkeys: \TT{runs per cell} and \TT{runs per inline cell} (how often an order runs a code cell or inline code,
+  \TT{exactly once} by default), \TT{moves} (\TT{any order}, \TT{never jump back}, \TT{never jump ahead}, \TT{in blocks}),
+  \TT{inline cells} (\TT{block} or \TT{line}), \TT{counted orders}, and any other key as a dotted path of flowR's
+  configuration (\TT{solver.slicing.threshold=20}). The R backend ignores it.
 \item \option[flowr]{flowr-required}{false} turn a missing or failing flowR into an error instead of a
   warning. For example, \code|flowr-backend=node, flowr-version={>=2.15}, flowr-required| requires the
   flowR command line in version 2.15 or later.
@@ -885,12 +890,19 @@ the answers read \mrNotebookUnknown.
 \item \cmd[flowr]{mrCellState}\TT{\{name\}\{a\}} is the state of a cell, \cmd[flowr]{mrNotebookSummary}\TT{\{name\}} whether
   the notebook runs top to bottom, \cmd[flowr]{mrNotebookRuns}\TT{\{name\}} the session, and
   \cmd{mrNameCell}\TT{\{a\}\{\textbackslash(C\_1\textbackslash)\}} how a cell is named.
-\item \cmd[flowr]{mrCellGraph}\TT{\{a,b,c\}} draws what the cells read of each other, \cmd[flowr]{mrCellOrderTree}\TT{\{a,b,c\}}
+\item \cmd[flowr]{mrCellGraph}\TT{\{a,b,c\}} draws what the cells read of each other, a dashed self-loop where a cell
+  builds on its own result (\TT{x <- x + 1}), \cmd[flowr]{mrCellOrderTree}\TT{\{a,b,c\}}
   the orders they run in, each a path from the start dot (a bold cell ends an order that runs all of them).
+\item \cmd[flowr]{mrNotebookOrders}\TT{[runs=at least once, moves=in blocks]\{name\}} is how many orders of the notebook run
+  (key \TT{counts}), \cmd[flowr]{mrNotebookPossibleOrders} how many there are at all (\(\infty\) if cells may run again).
+  \TT{runs} is \TT{exactly once} (the default), \TT{at most once}, \TT{at least once}, or \TT{any number of times}, and
+  \TT{moves} is \TT{any order} (the default), \TT{never jump back}, \TT{never jump ahead}, or \TT{in blocks}.
 \end{description}
 The keys, also for all notebooks with \cmd{mrNotebookSetup}\TT{\{keys\}} or the package option \TT{notebook=\{keys\}}:
 \begin{description}
 \item \key[flowr]<notebook key>{session} the order the cells ran in, \key<notebook key>{title} the title of the box.
+\item \key[flowr]<notebook key>{counts} asks flowR how many orders run under each assumption on how cells run
+  (\cmd{mrNotebookOrders}), with a flowR whose cell-order query knows them.
 \item \key<notebook key>{numbers}\TT{=cell} numbers each cell from 1, \TT{continue} on from cell to cell, \TT{file} by the lines of the file
   (the default of \cmd{mrNotebookFile}), \TT{none} not at all. \key<notebook key>{compact} draws tighter cells.
 \item \key[flowr]<notebook key>{graph}\TT{=bottom} (with the option \TT{graphs}, else \TT{none}) puts the cell graph below the cells,
