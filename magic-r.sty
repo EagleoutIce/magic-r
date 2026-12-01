@@ -874,8 +874,13 @@
   mr cgbuiltin/.style={rounded rectangle,draw=gray!45,fill=gray!5,text=gray!75!black},
   % the orders of a notebook: from the start through its cells, an order that runs all of them ends
   % in a cell drawn bold, one that cannot in a leaf saying what is left
-  mr nbstart/.style={circle,draw=none,fill=gray!65,inner sep=0pt,minimum size=3.5pt}, mr nbcell/.style={mr vdef},
-  mr nbdone/.style={mr vdef,line width=1pt,draw=mrg-value!70},
+  % (key compact: the root, the cells by number, dead ends dashed, all as high as one line)
+  mr nbstart/.style={circle,draw=none,fill=gray!65,inner sep=0pt,minimum size=3.5pt},
+  mr nbline/.style={text height=.75em,text depth=.25em,inner xsep=1.5pt,font=\normalfont\scriptsize},
+  mr nbroot/.style={mr vdef,mr nbline}, mr nbcell/.style={mr vdef,mr nbline},
+  mr nbdone/.style={mr vdef,mr nbline,line width=1pt,draw=mrg-value!70},
+  mr nbseq/.style={mr vdef,mr nbline},
+  mr nbdead/.style={mr vdef,mr nbline,circle,inner sep=.5pt,minimum width=0pt,densely dashed,draw=mrcellwarning,text=mrcellwarning},
   mr nbstuck/.style={rounded rectangle,densely dashed,draw=gray!50,text=gray!70!black},
   mr block/.style={sharp corners,fill=gray!4,font=\ttfamily\scriptsize},
   % in the control flow graph, the entry and the exits are stadiums and conditions hexagons, as in
@@ -905,7 +910,7 @@
 \fi
 % #3 the legend (dataflow graphs): what the shapes and the edges of the graph mean
 \def\mr@drawgraph#1#2#3{\begin{tikzpicture}[mr graph,#1]\mr@glreset#2#3\end{tikzpicture}}
-\def\mr@glkinds{vdef,fdef,use,value,fcall,entry,block,branch,exit,dead,cgmain,cgfun,cgbuiltin,nbstart,nbcell,nbdone,nbstuck}
+\def\mr@glkinds{vdef,fdef,use,value,fcall,entry,block,branch,exit,dead,cgmain,cgfun,cgbuiltin,nbstart,nbroot,nbcell,nbseq,nbdone,nbstuck,nbdead}
 \def\mr@gledges{reads,rebuilds,definedBy,calls,returns,argument,flow,cond,back,body,unreach,cgcall,forces,then}
 \def\mr@glreset{\edef\mr@t{\mr@glkinds,\mr@gledges}%
   \@for\mr@t:=\mr@t\do{\global\expandafter\let\csname mr@gl@\mr@t\endcsname\relax}}
@@ -916,7 +921,7 @@
 \def\mr@glname@branch{condition}\def\mr@glname@exit{exit}\def\mr@glname@flow{flow}
 \def\mr@glname@cond{branch (T, F)}\def\mr@glname@back{loop}\def\mr@glname@body{body}\def\mr@glname@cgcall{calls}\def\mr@glname@forces{forces}\def\mr@glname@dead{unreachable}\def\mr@glname@unreach{after a return}
 \def\mr@glname@cgmain{top level}\def\mr@glname@cgfun{function}\def\mr@glname@cgbuiltin{R fn}
-\def\mr@glname@nbstart{start}\def\mr@glname@nbcell{cell}\def\mr@glname@nbdone{all ran}\def\mr@glname@nbstuck{stuck}\def\mr@glname@then{then}
+\def\mr@glname@nbstart{start}\def\mr@glname@nbcell{cell}\def\mr@glname@nbdone{all ran}\def\mr@glname@nbstuck{stuck}\def\mr@glname@nbroot{start}\def\mr@glname@nbdead{dead end}\def\mr@glname@nbseq{orders}\def\mr@glname@then{then}
 % whether a graph has a legend: the key legend of \mrDataflowGraph, else the option graphs-legend
 \newif\ifmr@legend
 % the legend: a box with the shapes and the edges of the graph in two columns, where the script found
@@ -983,8 +988,10 @@
 \newcommand\mrGraphLine[1]{\,\textcolor{gray!55}{\tiny l.\,#1}}
 % what a vertex reads or calls of R itself, below its label
 \newcommand\mrGraphBuiltin[1]{\\[-1pt]\textcolor{gray!80}{\tiny#1}}
-% below a cell where a collapsed order tree ends: the set of the cells left (#1) and how many complete orders run them (#2)
-\newcommand\mrGraphRest[2]{\\[-1pt]\textcolor{gray!80}{\tiny\(\{\)#1\(\}\colon\)\,#2}}
+% a compact order tree: its root, a sequence of cells (#1), and cells in it that run in any order (#1)
+\newcommand\mrOrderRoot{\(C\)}
+\newcommand\mrOrderSeq[1]{\(\langle\)#1\(\rangle\)}
+\newcommand\mrOrderAny[1]{\(\{\)#1\(\}\)}
 % #1 kind, #2 the whole path, from an anchor of one node to one of the other
 \newcommand\mrGraphPath[2]{\global\expandafter\let\csname mr@gl@#1\endcsname\@empty
   \path[mr edge,mr #1,rounded corners=1.5pt] #2;}
@@ -1400,12 +1407,12 @@
 % laid out by the script, drawn with TikZ (package option graphs)
 % the keys of a graph: legend (default: the option graphs-legend), lines (the line of its code in every
 % node, default: the option graphs-lines), rowsep (the least distance of its rows in cm, more where
-% edges run sideways), collapse (an order tree ends after that many cells, each cell there with the set of
-% the cells left and how many complete orders run them); all others are options of TikZ
+% edges run sideways), compact (an order tree with sequences for the orders that continue a branch without
+% a dead end); all others are options of TikZ
 \bool_new:N \l__mr_legend_bool
 \bool_new:N \l__mr_glines_bool
 \tl_new:N \l__mr_rowsep_tl
-\tl_new:N \l__mr_gcollapse_tl
+\bool_new:N \l__mr_gcompact_bool
 \clist_new:N \l__mr_tikz_clist
 \bool_new:N \l__mr_mermaid_bool
 \tl_new:N \l__mr_gfun_tl
@@ -1417,7 +1424,8 @@
     lines .bool_set:N = \l__mr_glines_bool ,
     lines .default:n = true ,
     rowsep .tl_set:N = \l__mr_rowsep_tl ,
-    collapse .tl_set:N = \l__mr_gcollapse_tl ,
+    compact .bool_set:N = \l__mr_gcompact_bool ,
+    compact .default:n = true ,
     flowr .tl_set:N = \l__mr_instance_tl ,
     function .tl_set:N = \l__mr_gfun_tl ,
     mermaid .code:n = { \bool_set_true:N \l__mr_mermaid_bool \tl_set:Nn \l__mr_mermaid_tl {#1} } ,
@@ -1445,7 +1453,7 @@
         #1- \l_tmpb_str \tl_if_empty:NF \l__mr_gfun_tl { - \tl_to_str:N \l__mr_gfun_tl }
         \tl_if_empty:NF \l__mr_instance_tl { - \str_range:Nnn \l_tmpa_str { 1 } { 8 } }
         \bool_if:NT \l__mr_glines_bool { -lines }
-        \tl_if_empty:NF \l__mr_gcollapse_tl { -c \tl_to_str:N \l__mr_gcollapse_tl }
+        \bool_if:NT \l__mr_gcompact_bool { -compact }
       }
     \bool_if:NTF \l__mr_mermaid_bool
       {
@@ -1468,7 +1476,7 @@
             , ~ "rowsep": " \tl_to_str:N \l__mr_rowsep_tl "
             \tl_if_empty:NF \l__mr_gfun_tl { , ~ "function": " \tl_to_str:N \l__mr_gfun_tl " }
             \bool_if:NT \l__mr_glines_bool { , ~ "lines": true }
-            \tl_if_empty:NF \l__mr_gcollapse_tl { , ~ "collapse": " \tl_to_str:N \l__mr_gcollapse_tl " }
+            \bool_if:NT \l__mr_gcompact_bool { , ~ "compact": true }
           }
         \bool_if:NTF \l__mr_legend_bool { \mr@legendtrue } { \mr@legendfalse }
         \cs_if_exist:cTF { mr@graph@ \l__mr_gname_tl }

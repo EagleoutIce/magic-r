@@ -729,8 +729,11 @@ to the functions of R. Their keys:
 \item \key[flowr]<graph key>{mermaid}\TT{=text} instead of the graph a link to flowR's own drawing of it on
   \href{https://mermaid.live}{mermaid.live} (default text \TT{mermaid.live}), made from the current code,
 \item \key[flowr]<graph key>{function}\TT{=name} only what a function calls, for the call graph,
-\item \key[flowr]<graph key>{collapse}\TT{=n} an order tree ends after \TT{n} cells, and a cell there shows the set of
-  the cells left and how many complete orders run them (\cmd[flowr]{mrGraphRest} typesets it),
+\item \key[flowr]<graph key>{compact}\TT{=true|false} a compact order tree: its root is \cmd[flowr]{mrOrderRoot}
+  (default \(C\)) and each cell its number; the cells on the way to a dead end (drawn dashed) are nodes of their own,
+  and the orders that continue a cell without one are few sequences \cmd[flowr]{mrOrderSeq}, as
+  \(\langle 2, \{3, 4\}, 5\rangle\) for 2,\,3,\,4,\,5 and 2,\,4,\,3,\,5, whose blocks \cmd[flowr]{mrOrderAny} run
+  in any order,
 \item \key[flowr]<graph key>{flowr}\TT{=flowr} another flowR for this graph (\cref{sec:backends}),
 \item any other key is an option of TikZ, e.g.\ \TT{scale=.7,transform shape}.
 \end{description}

@@ -1281,8 +1281,8 @@ export function layout(nodes, edges, { up = false, gap = 0.22, vgap = 0.2, char 
 	const width = n => n.point ? 0.1 : n.kind === 'nbstart' ? 0.12 : ({ use: 0.1, value: 0.2, fcall: 0.08, entry: 0.2, exit: 0.2, branch: 0.25, cgmain: 0.2, cgbuiltin: 0.1 }[n.kind] ?? 0)
 		+ Math.max(0.45, Math.max(n.chars ?? 0, ...n.label.map(l => l.length)) * char + 0.26
 		+ (n.note === undefined ? 0 : String(n.note).length * 0.09 + 0.08) + (n.line === undefined ? 0 : String(n.line).length * 0.09 + 0.22),
-		(n.builtin ?? '').length * 0.09 + 0.3, n.rest ? (n.rest.cells.reduce((w, c) => w + c.length + 2, 3) + String(n.rest.count).length) * 0.07 + 0.3 : 0);
-	const height = n => n.point ? 0 : n.kind === 'nbstart' ? 0.12 : n.label.length * 0.34 + 0.2 + (n.builtin || n.rest ? 0.24 : 0);
+		(n.builtin ?? '').length * 0.09 + 0.3);
+	const height = n => n.point ? 0 : n.kind === 'nbstart' ? 0.12 : n.label.length * 0.34 + 0.2 + (n.builtin ? 0.24 : 0);
 	// the order: sweeps down and up, each sorts a layer by the mean place of its neighbors in the other ones
 	const rank = new Map();
 	const rerank = () => rows.forEach(row => row.forEach((n, i) => rank.set(n.id, i / Math.max(1, row.length - 1))));
@@ -1445,9 +1445,8 @@ function withLines(nodes, opts) {
 	return nodes;
 }
 export function graphText(name, nodes, edges) {
-	const ns = nodes.map(n => `\\mrGraphNode${n.w ? `[${num(n.w)}]` : ''}{${n.id}}{${num(n.x)}}{${num(n.y)}}{${n.kind}}{${n.cell === undefined ? n.label.map(l => texText(l)).join('\\\\') : `\\mrCellName{${n.cell}}`}${
-		n.note === undefined ? '' : `\\mrGraphId{${texText(n.note)}}`}${n.line === undefined ? '' : `\\mrGraphLine{${n.line}}`}${n.builtin ? `\\mrGraphBuiltin{${texText(n.builtin)}}` : ''}${
-		n.rest ? `\\mrGraphRest{${n.rest.cells.map(c => `\\mrCellName{${c}}`).join(', ')}}{${n.rest.count}}` : ''}}`);
+	const ns = nodes.map(n => `\\mrGraphNode${n.w ? `[${num(n.w)}]` : ''}{${n.id}}{${num(n.x)}}{${num(n.y)}}{${n.kind}}{${n.tex ?? (n.cell === undefined ? n.label.map(l => texText(l)).join('\\\\') : `\\mrCellName{${n.cell}}`)}${
+		n.note === undefined ? '' : `\\mrGraphId{${texText(n.note)}}`}${n.line === undefined ? '' : `\\mrGraphLine{${n.line}}`}${n.builtin ? `\\mrGraphBuiltin{${texText(n.builtin)}}` : ''}}`);
 	const at = new Map(nodes.map(n => [n.id, n]));
 	// the rows of the layers: their middle and height
 	const rows = new Map();
@@ -1530,7 +1529,8 @@ export function graphText(name, nodes, edges) {
 			es.push(pathText(e, `([yshift=2pt]mr-${e.from}.east) -- ++(0.22,0) -- ++(0,-0.26) -- ++(-0.22,0)`));
 			continue;
 		}
-		if(from.layer === to.layer) {
+		// in a tree (e.straight), an edge runs straight from its parent to its child
+		if(from.layer === to.layer || e.straight) {
 			es.push(pathText(e, `(mr-${e.from}) -- (mr-${e.to})`));
 			continue;
 		}
@@ -1604,7 +1604,7 @@ export function graphText(name, nodes, edges) {
 export const LEGEND_NAMES = { cgmain: 'top level', cgfun: 'function', cgbuiltin: 'R fn', vdef: 'definition', fdef: 'function', use: 'use', value: 'value', fcall: 'call', entry: 'entry',
 	block: 'block', branch: 'condition', exit: 'exit', reads: 'reads', definedBy: 'defined by', calls: 'calls',
 	returns: 'returns', rebuilds: 'builds on itself', argument: 'argument', flow: 'flow', cond: 'branch (T, F)', back: 'loop', body: 'body', dead: 'unreachable', unreach: 'after a return', cgcall: 'calls', forces: 'forces',
-	nbstart: 'start', nbcell: 'cell', nbdone: 'all ran', nbstuck: 'stuck', then: 'then' };
+	nbstart: 'start', nbroot: 'start', nbcell: 'cell', nbdone: 'all ran', nbstuck: 'stuck', nbseq: 'orders', nbdead: 'dead end', then: 'then' };
 /**
  * Where the legend of a graph goes: \mrGraphLegendAt{x}{y} (its top left corner, cm) in a corner of the
  * graph that no node or edge crosses, else below the graph (no position). Its size is estimated from
@@ -1693,28 +1693,23 @@ export function cellGraph(name, answer, lines, opts = {}) {
 /**
  * The orders the cells of a notebook run in as a tree: from the start, each order a path of the cells it runs, those
  * sharing their first cells one branch. An order that runs all cells ends in a cell drawn as such, one that cannot
- * ends in a leaf that says how many cells are left. With opts.collapse, the tree ends after that many cells: a cell
- * there with orders below it shows the set of the cells left and how many complete orders run them.
+ * ends in a leaf that says how many cells are left. With opts.compact, see compactOrderTree.
  */
 export function cellOrderTree(name, answer, opts = {}) {
 	const res = answer?.['cell-order']?.results?.[0];
 	if(!res?.orders) {
 		return undefined;
 	}
+	if(opts.compact) {
+		return compactOrderTree(name, res, opts);
+	}
 	const names = (opts.files ?? []).map(f => f.name), count = res.cells?.length ?? names.length;
 	// all cells as wide as the widest
 	const chars = Math.max(0, ...res.orders.flat().map(cell => (names[cell] ?? String(cell + 1)).length));
 	const nodes = [{ id: 'run', kind: 'nbstart', label: [''], pos: -1 }], edges = [], known = new Set(['run']);
-	const cut = Number(opts.collapse) > 0 ? Number(opts.collapse) : Infinity, below = new Map();
 	for(const order of res.orders) {
 		let parent = 'run';
-		if(order.length > cut) {
-			const id = `o${order.slice(0, cut).join('-')}`;
-			const b = below.get(id) ?? { path: order.slice(0, cut), count: 0 };
-			b.count += order.length === count ? 1 : 0;
-			below.set(id, b);
-		}
-		order.slice(0, cut).forEach((cell, depth) => {
+		order.forEach((cell, depth) => {
 			const id = `o${order.slice(0, depth + 1).join('-')}`;
 			if(!known.has(id)) {
 				known.add(id);
@@ -1723,15 +1718,9 @@ export function cellOrderTree(name, answer, opts = {}) {
 			}
 			parent = id;
 		});
-		if(order.length < count && order.length <= cut) {
+		if(order.length < count) {
 			nodes.push({ id: `${parent}-stuck`, kind: 'nbstuck', label: [`${count - order.length} left`], pos: nodes.length });
 			edges.push({ from: parent, to: `${parent}-stuck`, kind: 'then' });
-		}
-	}
-	for(const n of nodes) {
-		const b = below.get(n.id);
-		if(b) {
-			n.rest = { cells: Array.from({ length: count }, (_, i) => i).filter(i => !b.path.includes(i)).map(i => names[i] ?? String(i + 1)), count: b.count };
 		}
 	}
 	if(res.more) {
@@ -1739,6 +1728,121 @@ export function cellOrderTree(name, answer, opts = {}) {
 		edges.push({ from: 'run', to: 'more', kind: 'then' });
 	}
 	return graphText(name, layout(nodes, edges, { ...opts, up: true }), edges);
+}
+
+/**
+ * Patterns that cover the orders continuing a branch: a pattern is a sequence of blocks whose cells run in any order
+ * (<2, {3, 4}, 5> stands for 2 3 4 5 and 2 4 3 5). Each is, of those that stand only for orders given, the one that
+ * covers the most orders still uncovered (then the one that repeats fewer covered ones, has fewer blocks, or a smaller first one); none stands for more than 5040 orders.
+ */
+export function orderPatterns(orders) {
+	const key = o => o.join(' '), all = new Set(orders.map(key)), left = new Set(all), found = [];
+	const perms = cells => cells.length <= 1 ? [cells] : cells.flatMap((c, i) => perms([...cells.slice(0, i), ...cells.slice(i + 1)]).map(q => [c, ...q]));
+	const fact = n => n <= 1 ? 1 : n * fact(n - 1);
+	while(left.size) {
+		let best;
+		for(const k of left) {
+			const o = k === '' ? [] : k.split(' ').map(Number);
+			// every way to cut the order into consecutive blocks
+			for(let cuts = 0; cuts < 1 << Math.max(0, o.length - 1); cuts++) {
+				const blocks = o.length ? [[o[0]]] : [];
+				o.slice(1).forEach((c, i) => cuts & 1 << i ? blocks.push([c]) : blocks[blocks.length - 1].push(c));
+				if(blocks.reduce((q, b) => q * fact(b.length), 1) > 5040) {
+					continue;
+				}
+				const ex = blocks.reduce((acc, b) => acc.flatMap(pre => perms(b).map(q => [...pre, ...q])), [[]]).map(key);
+				if(!ex.every(e => all.has(e))) {
+					continue;
+				}
+				const gain = ex.filter(e => left.has(e)).length;
+				const again = ex.length - gain;
+				if(!best || gain > best.gain || gain === best.gain && (again < best.again || again === best.again && (blocks.length < best.blocks.length
+					|| blocks.length === best.blocks.length && blocks[0].length < best.blocks[0].length))) {
+					best = { gain, again, blocks: blocks.map(b => [...b].sort((x, y) => x - y)), ex };
+				}
+			}
+		}
+		best.ex.forEach(e => left.delete(e));
+		found.push(best.blocks);
+	}
+	return found;
+}
+
+/**
+ * The order tree, compact: the root is \mrOrderRoot and each cell its number. Below the root are the first cells, and
+ * below each of them the cells after which no complete order runs on (dead ends) and few patterns
+ * (orderPatterns) of the complete orders that continue it, each one node \mrOrderSeq with the blocks \mrOrderAny.
+ * Dead ends further down are not drawn.
+ */
+function compactOrderTree(name, res, opts) {
+	const count = res.cells?.length ?? 0, root = { kids: new Map() };
+	for(const order of res.orders) {
+		let t = root;
+		for(const cell of order) {
+			if(!t.kids.has(cell)) {
+				t.kids.set(cell, { kids: new Map() });
+			}
+			t = t.kids.get(cell);
+		}
+		t.end = order.length === count ? 'done' : 'stuck';
+	}
+	const done = (t, pre) => [...t.end === 'done' ? [pre] : [], ...[...t.kids].flatMap(([c, k]) => done(k, [...pre, c]))];
+	const nodes = [{ id: 'run', kind: 'nbroot', label: ['C'], tex: '\\mrOrderRoot', pos: -1 }], edges = [];
+	const add = (parent, id, kind, label, tex) => {
+		nodes.push({ id, kind, label: [label], tex, pos: nodes.length });
+		edges.push({ from: parent, to: id, kind: 'then', straight: true });
+	};
+	for(const [first, t] of root.kids) {
+		const parent = `o${first}`, pool = [], ends = [];
+		add('run', parent, done(t, []).length ? 'nbcell' : 'nbdead', String(first + 1), String(first + 1));
+		for(const [c, k] of t.kids) {
+			// no complete order runs on after it
+			if(!done(k, []).length) {
+				ends.push(c);
+			} else {
+				pool.push(...done(k, [c]));
+			}
+		}
+		orderPatterns(pool).forEach((blocks, i) => {
+			const one = blocks.length === 1 && blocks[0].length === 1;
+			const text = blocks.map(b => b.length > 1 ? `{${b.map(c => c + 1).join(', ')}}` : String(b[0] + 1)).join(', ');
+			const tex = blocks.map(b => b.length > 1 ? `\\mrOrderAny{${b.map(c => c + 1).join(', ')}}` : String(b[0] + 1)).join(', ');
+			add(parent, `${parent}-s${i}`, 'nbseq', one ? text : `<${text}>`, one ? tex : `\\mrOrderSeq{${tex}}`);
+		});
+		// the dead ends last
+		ends.forEach(c => add(parent, `${parent}-${c}`, 'nbdead', String(c + 1), String(c + 1)));
+	}
+	if(res.more) {
+		add('run', 'more', 'nbstuck', 'more orders');
+	}
+	return graphText(name, treeLayout(nodes, edges), edges);
+}
+
+/**
+ * A tidy tree: each row one level, the leaves side by side in the order of the tree, each parent centered over its
+ * children (cm; a node is as wide as its label in \scriptsize, as high as one line).
+ */
+function treeLayout(nodes, edges, { gap = 0.22, step = 0.62, char = 0.075 } = {}) {
+	const kids = new Map(nodes.map(n => [n.id, []]));
+	edges.forEach(e => kids.get(e.from).push(e.to));
+	const at = new Map(nodes.map(n => [n.id, { ...n, w: round(Math.max(0.42, n.label[0].length * char + 0.12)), h: 0.42 }]));
+	let next = 0;
+	const place = (id, depth) => {
+		const n = at.get(id), ks = kids.get(id);
+		ks.forEach(k => place(k, depth + 1));
+		if(ks.length) {
+			n.x = (at.get(ks[0]).x + at.get(ks.at(-1)).x) / 2;
+		} else {
+			n.x = next + n.w / 2;
+			next += n.w + gap;
+		}
+		n.y = -depth * step;
+		n.layer = depth;
+	};
+	place(nodes[0].id, 0);
+	const placed = nodes.map(n => at.get(n.id)).map(n => ({ ...n, x: round(n.x), y: round(n.y) }));
+	placed.lanes = new Map();
+	return placed;
 }
 
 /**
@@ -2438,8 +2542,8 @@ export const REQUESTS = {
 		...r.counts && countsOrders(flowr) ? ASSUMPTIONS.map(([runs, moves]) => ({ type: 'cell-order', cells: notebookCells(r), runs, moves })) : []],
 	// the cell graph is a dataflow graph (what the cells read of each other), drawn as one, each cell framed
 	'cell-graph':   r => [{ type: 'cell-order', cells: notebookCells(r), graph: true }, { type: 'location-map' }],
-	// a collapsed tree counts the orders below its cut, so it asks for all of them flowR lists
-	'cell-orders':  r => [{ type: 'cell-order', cells: notebookCells(r), orders: Number(r.limit) > 0 ? Number(r.limit) : Number(r.collapse) > 0 ? 512 : 16 }]
+	// a compact tree sums up all orders, so it asks for as many as flowR lists
+	'cell-orders':  r => [{ type: 'cell-order', cells: notebookCells(r), orders: Number(r.limit) > 0 ? Number(r.limit) : r.compact ? 512 : 16 }]
 };
 
 /** the listings of a notebook request as the cells flowR asks for, by their lines */
@@ -2943,7 +3047,7 @@ export function lintTexts(block, answer, lines) {
  */
 /** the distance between the rows of a graph a request asks for (cm) */
 const graphOptions = r => ({ ...Number(r.rowsep) >= 0 ? { vgap: Number(r.rowsep) } : {}, ...r.function ? { function: String(r.function) } : {},
-	...Number(r.collapse) > 0 ? { collapse: Number(r.collapse) } : {},
+	...r.compact === true || r.compact === 'true' ? { compact: true } : {},
 	...r.files ? { files: r.files } : {}, ...r.lines === true ? { lines: true } : {} });
 
 /**

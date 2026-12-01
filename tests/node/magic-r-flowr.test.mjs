@@ -1035,12 +1035,17 @@ test('the orders of a notebook as a tree, and its cell graph as a dataflow graph
 	assert.match(tree, /\{run\}\{[\d.-]+\}\{[\d.-]+\}\{nbstart\}\{\}/);
 	assert.match(tree, /\{nbcell\}\{\\mrCellName\{A\}\}/);
 	assert.equal(m.cellOrderTree('t', {}), undefined);
-	// collapsed after one cell: A has the set of the cells left and the complete orders below it, no deeper cells
-	const three = [...files, { name: 'C', from: 3, to: 3 }];
-	const cut = m.cellOrderTree('t', { 'cell-order': { results: [{ cells: [{}, {}, {}], orders: [[0, 1, 2], [0, 2, 1], [0, 2], [1, 0, 2]], more: false }] } }, { files: three, collapse: 1 });
-	assert.match(cut, /\{nbcell\}\{\\mrCellName\{A\}\\mrGraphRest\{\\mrCellName\{B\}, \\mrCellName\{C\}\}\{2\}\}/);
-	assert.match(cut, /\{nbcell\}\{\\mrCellName\{B\}\\mrGraphRest\{\\mrCellName\{A\}, \\mrCellName\{C\}\}\{1\}\}/);
-	assert.doesNotMatch(cut, /\{o0-1\}|nbstuck|nbdone/);
+	// compact: the running example of the paper, its 12 complete orders and the dead ends after 5
+	const ex = [[0, 1, 2, 3, 4], [0, 1, 3, 2, 4], [0, 4, 1, 2, 3], [0, 4, 1, 3, 2], [1, 3, 0, 2, 4], [1, 0, 2, 3, 4], [1, 0, 3, 2, 4],
+		[4, 0, 1, 2, 3], [4, 0, 1, 3, 2], [4, 1, 0, 2, 3], [4, 1, 0, 3, 2], [4, 1, 3, 0, 2], [1, 4], [1, 0, 4]];
+	const small = m.cellOrderTree('t', { 'cell-order': { results: [{ cells: [{}, {}, {}, {}, {}], orders: ex, more: false }] } }, { compact: true });
+	assert.match(small, /\{run\}\{[\d.-]+\}\{[\d.-]+\}\{nbroot\}\{\\mrOrderRoot\}/);
+	for(const seq of ['2, \\mrOrderAny{3, 4}, 5', '5, 2, \\mrOrderAny{3, 4}', '\\mrOrderAny{1, 2}, \\mrOrderAny{3, 4}', '2, 4, 1, 3', '4, 1, 3, 5', '1, \\mrOrderAny{3, 4}, 5']) {
+		assert.ok(small.includes(`{nbseq}{\\mrOrderSeq{${seq}}}`), seq);
+	}
+	assert.equal(small.match(/\{nbdead\}\{5\}/g)?.length, 1);
+	assert.equal(small.match(/\{nbcell\}/g)?.length, 3);
+	assert.deepEqual(m.orderPatterns([[2, 3], [3, 2], [1]]), [[[2, 3]], [[1]]]);
 	const graph = { vertexInformation: [[0, { tag: 'vdef' }], [1, { tag: 'use' }]], edgeInformation: [[1, [[0, { types: 1 }]]]] };
 	const cells = m.cellGraph('g', { 'cell-order': { results: [{ graph }] }, 'location-map': { map: { ids: { 0: [0, [1, 1, 1, 1]], 1: [0, [2, 1, 2, 1]] } } } }, ['x <- 1', 'x'], { files });
 	assert.match(cells, /\\mrGraphGroup\{A\}/);
