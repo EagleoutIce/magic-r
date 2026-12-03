@@ -10,7 +10,10 @@
 \START
 \TEST{symbols}{\Typeset{\bmr{x <- y |> f() && z != 1 -> w}}}
 % '<<-' and '->>' as arrows with two heads, not as an implication
-\TEST{two heads}{\setbox0\hbox{\bmr{x <<- 1 ->> y}}\showbox0}
+% (only the arrows go in the box: the rest of a listing is xlistings', its colors change with its version)
+\makeatletter
+\TEST{two heads}{\Typeset{\bmr{x <<- 1 ->> y}}\setbox0\hbox{$\mr@twohead{left}\mr@twohead{right}$}\showbox0}
+\makeatother
 \TEST{backtick names}{\Typeset{\bmr{`mean value` + `sum`(1)}}}
 \BeginBox{lint}
 \begin{mr}
