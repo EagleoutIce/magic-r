@@ -1714,21 +1714,33 @@
         \crefname { mrnotebook } { notebook } { notebooks } \Crefname { mrnotebook } { Notebook } { Notebooks }
       }
   }
-% the keys of a cell: its notebook (a key without value) and its label
+% the keys of a cell: its notebook (a key without value), its label, and the name it is shown by (as \mrNameCell)
 \tl_new:N \l__mr_cellnb_tl
 \tl_new:N \l__mr_celllabel_tl
+\tl_new:N \l__mr_cellname_tl
 \tl_new:N \l__mr_cellref_tl
 \keys_define:nn { magic-r / cell }
   {
     label .tl_set:N = \l__mr_celllabel_tl ,
     listing .tl_set:N = \l__mr_celllisting_tl ,
+    name .tl_set:N = \l__mr_cellname_tl ,
     unknown .code:n = \tl_set:Ne \l__mr_cellnb_tl { \l_keys_key_str } ,
   }
+% the key name: the name holds from here on, and through the auxiliary file from the start of the next run on, so
+% that a session line or a reference before the cell shows it as well
+\cs_new_protected:Npn \__mr_cell_name:nn #1#2
+  {
+    \mrNameCell {#1} {#2}
+    \iow_now:Ne \@auxout { \token_to_str:N \mrNameCell { \tl_to_str:n {#1} } { \exp_not:n {#2} } }
+  }
+\cs_generate_variant:Nn \__mr_cell_name:nn { nV }
 \NewDocumentEnvironment { mrcell } { O { } m }
   {
     \tl_set_eq:NN \l__mr_cellnb_tl \g__mr_nb_tl
     \tl_clear:N \l__mr_celllabel_tl
+    \tl_clear:N \l__mr_cellname_tl
     \keys_set:nn { magic-r / cell } {#1}
+    \tl_if_empty:NF \l__mr_cellname_tl { \__mr_cell_name:nV {#2} \l__mr_cellname_tl }
     \exp_args:NV \__mr_cell_begin:nn \l__mr_cellnb_tl {#2}
     \mr@cellsetcorner
     \use:e { \exp_not:N \begin { tcolorbox } [ mr~cell \bool_if:NT \l__mr_nbcompact_bool { ~compact }
@@ -1934,7 +1946,8 @@
   { \textcolor{#1}{\sffamily\footnotesize\bfseries #2} }
 % how a cell is named where its label (C1) is not what to show, \mrNameCell{C1}{\(C_1\)}
 \NewDocumentCommand \mrNameCell { m m } { \cs_gset:cpn { mr@nbname@ #1 } {#2} }
-\NewDocumentCommand \mrCellName { m } { \cs_if_exist_use:cF { mr@nbname@ #1 } {#1} }
+% a cell without a name shows its label as text, so that one like C_1 also typesets
+\NewDocumentCommand \mrCellName { m } { \cs_if_exist_use:cF { mr@nbname@ #1 } { \tl_to_str:n {#1} } }
 % the state of a cell (for its frame) and when it ran, empty before flowR answered
 \NewExpandableDocumentCommand \mrCellStateName { m m } { \cs_if_exist_use:c { mr@nbstate@ #1 @ #2 } }
 \NewExpandableDocumentCommand \mrCellRuns { m m } { \cs_if_exist_use:c { mr@nbruns@ #1 @ #2 } }

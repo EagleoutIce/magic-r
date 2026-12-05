@@ -895,7 +895,8 @@ the answers read \mrNotebookUnknown.
   \cmd{mrNotebookFile}\TT{[keys]\{name\}\{file\}} reads an \TT{.Rmd}, \TT{.qmd}, or \TT{.ipynb} file (one run later).
 \item \cmd[flowr]{mrCellState}\TT{\{name\}\{a\}} is the state of a cell, \cmd[flowr]{mrNotebookSummary}\TT{\{name\}} whether
   the notebook runs top to bottom, \cmd[flowr]{mrNotebookRuns}\TT{\{name\}} the session, and
-  \cmd{mrNameCell}\TT{\{a\}\{\textbackslash(C\_1\textbackslash)\}} how a cell is named.
+  \cmd{mrNameCell}\TT{\{a\}\{\textbackslash(C\_1\textbackslash)\}} how a cell is named. The key \key<cell key>{name} of a cell does the same where the cell is, for the whole document
+  from the next run on: \TT{\textbackslash begin\{mrcell*\}[name=\textbackslash(C\_1\textbackslash)]\{a\}}.
 \item \cmd[flowr]{mrCellGraph}\TT{\{a,b,c\}} draws what the cells read of each other, a dashed self-loop where a cell
   builds on its own result (\TT{x <- x + 1}), \cmd[flowr]{mrCellOrderTree}\TT{\{a,b,c\}}
   the orders they run in, each a path from the start dot (a bold cell ends an order that runs all of them).
