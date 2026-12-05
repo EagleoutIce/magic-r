@@ -2673,7 +2673,7 @@ export function notebookFile(cells, style, session = []) {
 	}, null, 1) + '\n';
 }
 
-/** the link of a notebook that asks for one (key play): all its cells as one file of its style */
+/** the link of a notebook that asks for one (key play): all its cells as one file of its style, with the files of its key files */
 function notebookPlayground(r, blocks) {
 	const cells = String(r.block ?? '').split(',').map(n => ({ name: n.trim(), block: blockOf(blocks, n.trim()) }));
 	if(!NOTEBOOK_STYLES[r.play] || cells.some(c => !c.block)) {
@@ -2681,7 +2681,7 @@ function notebookPlayground(r, blocks) {
 	}
 	const indented = b => b.lines.map((l, i) => ' '.repeat(b.indent?.[i] ?? 0) + l);
 	const text = notebookFile(cells.map(c => ({ name: c.name, lines: indented(c.block) })), r.play, notebookSession({ ...r, files: cells }));
-	return [`\\mrFlowrPlayground{nb-${r.name}}{${playgroundHash(text.split('\n'), [], undefined, [], `${r.name}.${NOTEBOOK_STYLES[r.play]}`)}}`];
+	return [`\\mrFlowrPlayground{nb-${r.name}}{${playgroundHash(text.split('\n'), [], undefined, projectFiles(r.paths), `${r.name}.${NOTEBOOK_STYLES[r.play]}`)}}`];
 }
 
 /**

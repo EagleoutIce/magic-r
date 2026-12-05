@@ -916,8 +916,11 @@ The keys, also for all notebooks with \cmd{mrNotebookSetup}\TT{\{keys\}} or the 
   (with the option \TT{graphs}) puts the tree where the cell graph is, or at the bottom without one. Two at one place sit side by side,
   and at the right they shrink to the height of the cells. \key[flowr]<notebook key>{arrows} draws an arrow from each name a cell
   reads to where another cell defines it, over the code as \key[flowr]{mrarrows} does (\cref{sec:arrows}).
-\item \key[flowr]<notebook key>{play}\TT{=notebook} gives the box a button into flowR's playground, \TT{cells} gives one to each cell,
+\item \key[flowr]<notebook key>{play}\TT{=notebook} gives the box a button into flowR's playground, \TT{link} only its
+  address (\cmd{mrNotebookPlayUrl}\TT{\{name\}}, for a button of your own), \TT{cells} gives one to each cell,
   and \TT{none} leaves it out. \key[flowr]<notebook key>{style}\TT{=rmd|qmd|ipynb} is the file it opens.
+\item \key[flowr]<notebook key>{files}\TT{=\{file,...\}} names files the notebook reads, such as its data, which its link
+  into the playground carries along (\cmd{mrNotebookPlay}).
 \item \key<notebook key>{label} names the notebook for \TT{\textbackslash ref} and \TT{\textbackslash cref} (\TT{nb:name} by default),
   \key<notebook key>{cell label} is the prefix of the labels of its cells (\TT{cell:name:} by default).
 \end{description}

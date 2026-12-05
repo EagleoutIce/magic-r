@@ -1542,6 +1542,7 @@
 % \mrNotebookSummary{name} whether the notebook runs top to bottom, else an order it runs in.
 % The other keys are how its cells look (mrcell, mrnotebook), \mrNotebookSetup{keys} sets them for all
 \tl_new:N \l__mr_nbsession_tl
+\clist_new:N \l__mr_nbfiles_clist
 \tl_new:N \l__mr_nbnumbers_tl
 \tl_new:N \l__mr_nbplay_tl
 \tl_new:N \l__mr_nbstyle_tl
@@ -1559,6 +1560,8 @@
     label   .tl_set:N = \l__mr_nblabel_tl ,
     cell~label .tl_set:N = \l__mr_nbcelllabel_tl ,
     session .tl_set:N = \l__mr_nbsession_tl ,
+    % files the notebook reads, which its link into the playground carries along (play=notebook)
+    files   .clist_set:N = \l__mr_nbfiles_clist ,
     flowr   .tl_set:N = \l__mr_instance_tl ,
     title   .tl_set:N = \l__mr_nbtitle_tl ,
     compact .bool_set:N = \l__mr_nbcompact_bool ,
@@ -1569,7 +1572,7 @@
     counts  .default:n = true ,
     arrows  .default:n = true ,
     numbers .choices:nn = { none , cell , continue , file } { \tl_set_eq:NN \l__mr_nbnumbers_tl \l_keys_choice_tl } ,
-    play    .choices:nn = { notebook , cells , none } { \tl_set_eq:NN \l__mr_nbplay_tl \l_keys_choice_tl } ,
+    play    .choices:nn = { notebook , link , cells , none } { \tl_set_eq:NN \l__mr_nbplay_tl \l_keys_choice_tl } ,
     style   .choices:nn = { rmd , qmd , ipynb } { \tl_set_eq:NN \l__mr_nbstyle_tl \l_keys_choice_tl } ,
     graph   .choices:nn = { none , right , top , bottom } { \tl_set_eq:NN \l__mr_nbgraph_tl \l_keys_choice_tl } ,
     % tree=graph: where the cell graph is, at the bottom without one
@@ -1599,7 +1602,9 @@
     \__mr_request:nnnn { notebook } {#1} {#2}
       {
         , ~ "session":" \tl_to_str:V \l__mr_nbsession_tl "
-        \str_if_eq:VnT \l__mr_nbplay_tl { notebook } { , ~ "play":" \l__mr_nbstyle_tl " }
+        \bool_lazy_or:nnT { \str_if_eq_p:Vn \l__mr_nbplay_tl { notebook } } { \str_if_eq_p:Vn \l__mr_nbplay_tl { link } }
+          { , ~ "play":" \l__mr_nbstyle_tl " }
+        \clist_if_empty:NF \l__mr_nbfiles_clist { , ~ "paths": \__mr_json_list:N \l__mr_nbfiles_clist }
         \bool_if:NT \l__mr_nbarrows_bool { , ~ "arrows": true }
         \bool_if:NT \l__mr_nbcounts_bool { , ~ "counts": true }
       }
@@ -1615,6 +1620,9 @@
 % the label of a notebook, by the keys of it set (label, else nb:name)
 \cs_new_protected:Npn \__mr_nb_label:n #1
   { \__mr_label:nnn { mrnotebook } { \tl_to_str:n {#1} } { \tl_if_empty:NTF \l__mr_nblabel_tl { nb: #1 } { \l__mr_nblabel_tl } } }
+% the address of a notebook in flowR's playground (key play=notebook or link), empty until the script answered
+\NewExpandableDocumentCommand \mrNotebookPlayUrl { m }
+  { \cs_if_exist:cT { mr@pg@nb- #1 } { \mrPlaygroundUrl \mr@hashchar \use:c { mr@pg@nb- #1 } } }
 % the link of a notebook into flowR's playground (key play=notebook), on the frame of its first cell
 \NewDocumentCommand \mrNotebookPlay { m }
   {
