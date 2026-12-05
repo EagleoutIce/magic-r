@@ -224,7 +224,7 @@
   \ifcsname mr@K@\mr@token\endcsname\else\mr@genericcheck\ifcsname mr@s3@\mr@token\endcsname\let\lst@thestyle\mr@keyword\fi\fi
   \expandafter\in@\expandafter:\expandafter{\mr@token}\ifin@\let\lst@thestyle\mr@keyword\fi\fi\fi}
 % #1 typeset word; \mr@token its name, \mr@role what the code around makes of it
-\def\mr@keyword#1{\ifx\mr@role\mr@role@sparam\mr@sparamdef{#1}\else\ifx\mr@role\mr@role@flow\mr@flowlink{#1}\else\ifx\mr@role\mr@role@ext\mr@libraryword{#1}\else
+\def\mr@keyword#1{\ifx\mr@role\mr@role@sparam\mr@sparamdef{#1}\else\ifx\mr@role\mr@role@flow\mr@flowlink{#1}\else\ifx\mr@role\mr@role@ext\mr@extword{#1}\else
   \ifx\mr@role\mr@role@plain#1\else
   \ifx\mr@role\mr@role@def\ifcsname mr@user@\mr@token\endcsname\expandafter\mr@linkword\expandafter{\mr@token}{#1}\else#1\fi\else
   \expandafter\in@\expandafter:\expandafter{\mr@token}%
@@ -640,6 +640,9 @@
   \expandafter\mr@iflater@\mr@firstdef\else\let\mr@exact\mr@firstdef\fi\fi}
 \def\mr@iflater@#1#2{\ifnum#1>\mr@lstid\else\let\mr@exact\mr@firstdef\fi}
 % a name defined only locally elsewhere: as if the document did not define it
+% a name flowR found no definition for within its block (a cell of a notebook, inline code): the
+% definition of the document if it has one ('data' of a cell above, not the function utils::data)
+\def\mr@extword#1{\ifcsname mr@user@\mr@token\endcsname\mr@userlink{#1}\else\mr@libraryword{#1}\fi}
 \def\mr@libraryword#1{\expandafter\mr@resolve\expandafter{\mr@token}\expandafter\mr@show\mr@found{#1}}
 % #1 listing, #2 kind, #3 group; local definitions only count in their
 % listing, the first definition is the last one of its group (the last
