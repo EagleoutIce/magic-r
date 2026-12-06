@@ -241,6 +241,68 @@ Overfull \hbox (58.19524pt too wide) in paragraph at lines ...
 .\glue(\parfillskip) 0.0 plus 1.0fil
 .\glue(\rightskip) 0.0
 ============================================================
+============================================================
+TEST 10: next-step badges
+============================================================
+BADGE: mrnextsafe / \mrNextIcon {safe}\,\mrNextWord {safe}
+BADGE: mrnextblocked / \mrNextIcon {blocked}\,\mrNextWord {blocked}
+============================================================
+============================================================
+TEST 11: next-step notes and marks
+============================================================
+> \box...=
+\hbox(6.94444+1.94444)x171.77798
+.\OT1/cmr/m/n/10 n
+.\OT1/cmr/m/n/10 e
+.\OT1/cmr/m/n/10 e
+.\OT1/cmr/m/n/10 d
+.\OT1/cmr/m/n/10 s
+.\kern 0.0
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\OT1/cmtt/m/n/10 x
+.\OT1/cmr/m/n/10 ,
+.\glue 3.33333 plus 2.08331 minus 0.88889
+.\OT1/cmr/m/n/10 w
+.\OT1/cmr/m/n/10 h
+.\OT1/cmr/m/n/10 i
+.\OT1/cmr/m/n/10 c
+.\kern-0.27779
+.\OT1/cmr/m/n/10 h
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\OT1/cmr/m/n/10 C
+.\OT1/cmr/m/n/10 4
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\OT1/cmr/m/n/10 p
+.\OT1/cmr/m/n/10 r
+.\OT1/cmr/m/n/10 o
+.\kern-0.27779
+.\OT1/cmr/m/n/10 v
+.\OT1/cmr/m/n/10 i
+.\OT1/cmr/m/n/10 d
+.\OT1/cmr/m/n/10 e
+.\OT1/cmr/m/n/10 s
+.\OT1/cmr/m/n/10 |
+.\OT1/cmr/m/n/10 |
+.\OT1/cmr/m/n/10 b
+.\OT1/cmr/m/n/10 l
+.\OT1/cmr/m/n/10 o
+.\kern0.27779
+.\OT1/cmr/m/n/10 c
+.\kern-0.27779
+.\OT1/cmr/m/n/10 k
+.\kern-0.27779
+.\OT1/cmr/m/n/10 e
+.\OT1/cmr/m/n/10 d
+! OK.
+<to be read again> 
+                   \endgroup 
+l. ......n}{C1}|\mrCellNextMark{run}{C3}}\showbox0}
+============================================================
+============================================================
+TEST 12: next-step colors
+============================================================
+COLORS: mrnextsafe,mrnextstrands,mrnextblocked,mrnextran
+============================================================
 \g__mr_nbcells_cont_int=\count...
 \g__mr_nbline_cont_int=\count...
 ============================================================
@@ -276,19 +338,19 @@ TARGET: mr.c.5@1@1
 COPY: <-
 NUMBER: 14
 ============================================================
-TEST 10: runs
+TEST 13: runs
 ============================================================
 BADGE: mrcelloutoforder / out of order
 RUN: 3 / mrcellruns
 RUN: last 5 / mrcellnottop
 ============================================================
 ============================================================
-TEST 11: no runs, no corner
+TEST 14: no runs, no corner
 ============================================================
 CORNER: 0.0pt
 ============================================================
 ============================================================
-TEST 12: status
+TEST 15: status
 ============================================================
 STATUS: C3
 ============================================================

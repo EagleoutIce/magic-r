@@ -1545,6 +1545,7 @@
 % \mrNotebookSummary{name} whether the notebook runs top to bottom, else an order it runs in.
 % The other keys are how its cells look (mrcell, mrnotebook), \mrNotebookSetup{keys} sets them for all
 \tl_new:N \l__mr_nbsession_tl
+\tl_new:N \l__mr_nbedited_tl
 \clist_new:N \l__mr_nbfiles_clist
 \tl_new:N \l__mr_nbnumbers_tl
 \tl_new:N \l__mr_nbplay_tl
@@ -1563,6 +1564,8 @@
     label   .tl_set:N = \l__mr_nblabel_tl ,
     cell~label .tl_set:N = \l__mr_nbcelllabel_tl ,
     session .tl_set:N = \l__mr_nbsession_tl ,
+    % the cells whose code changed since they last ran in the session (edited={b}), which count as not run yet
+    edited  .tl_set:N = \l__mr_nbedited_tl ,
     % files the notebook reads, which its link into the playground carries along (play=notebook)
     files   .clist_set:N = \l__mr_nbfiles_clist ,
     flowr   .tl_set:N = \l__mr_instance_tl ,
@@ -1605,6 +1608,7 @@
     \__mr_request:nnnn { notebook } {#1} {#2}
       {
         , ~ "session":" \tl_to_str:V \l__mr_nbsession_tl "
+        \tl_if_empty:NF \l__mr_nbedited_tl { , ~ "edited":" \tl_to_str:V \l__mr_nbedited_tl " }
         \bool_lazy_or:nnT { \str_if_eq_p:Vn \l__mr_nbplay_tl { notebook } } { \str_if_eq_p:Vn \l__mr_nbplay_tl { link } }
           { , ~ "play":" \l__mr_nbstyle_tl " }
         \clist_if_empty:NF \l__mr_nbfiles_clist { , ~ "paths": \__mr_json_list:N \l__mr_nbfiles_clist }
@@ -1989,6 +1993,40 @@
     \cs_gset:cpn { mr@nbstatus@ #1 } { \mrNotebookStatus {#2} }
   }
 \NewDocumentCommand \mrCellState { m m } { \cs_if_exist_use:cF { mr@nb@ #1 @ #2 } { \mr@nb@unknown { } } }
+% the next steps of a session (flowR 2.17.21 or later): #3 the mark of running the cell next (safe, strands,
+% blocked, ran), #4 why, in TeX (empty: nothing to say); \mrCellNext{name}{cell} shows the mark as a badge,
+% \mrCellNextNote{name}{cell} why, \mrCellNextMark{name}{cell} the bare mark (empty before flowR answered)
+\NewDocumentCommand \mrNotebookNext { m m m m }
+  {
+    \cs_gset:cpn { mr@nbnext@ #1 @ #2 } {#3}
+    \cs_gset:cpn { mr@nbnextnote@ #1 @ #2 } {#4}
+  }
+\NewExpandableDocumentCommand \mrCellNextMark { m m } { \cs_if_exist_use:c { mr@nbnext@ #1 @ #2 } }
+\NewDocumentCommand \mrCellNext { m m }
+  { \cs_if_exist:cTF { mr@nbnext@ #1 @ #2 } { \exp_args:Nv \mrCellNextBadge { mr@nbnext@ #1 @ #2 } } { \mr@nb@unknown { } } }
+\NewExpandableDocumentCommand \mrCellNextNote { m m } { \cs_if_exist_use:c { mr@nbnextnote@ #1 @ #2 } }
+% how a note names what a cell needs or changes
+\NewDocumentCommand \mrNextCode { m } { \texttt {#1} }
+% the color, icon, and word of a mark, to redefine with \colorlet{mrnextsafe}{...} and \mrNextIcon
+\NewExpandableDocumentCommand \mrNextColor { m } { mrnext #1 }
+\NewDocumentCommand \mrNextWord { m } { #1 }
+% an icon on a white dot, its shape in the color of the mark: an arrow, a warning sign, a bar, a check mark
+\NewDocumentCommand \mrNextIcon { m }
+  {
+    \tikz [ baseline = -.6ex , x = .1ex , y = .1ex , line~cap = round , line~join = round ]
+      {
+        \fill [ white ] (0,0) circle (7.2) ;
+        \str_case:en {#1}
+          {
+            { safe } { \fill [ \mrNextColor {#1} ] (0,0) circle (6) ; \draw [ white , line~width = .5pt ] (-3,0) -- (3,0) (0.5,2.5) -- (3,0) -- (0.5,-2.5) ; }
+            { strands } { \fill [ \mrNextColor {#1} ] (0,6) -- (6.5,-4.5) -- (-6.5,-4.5) -- cycle ; \draw [ white , line~width = .5pt ] (0,2.5) -- (0,-.8) ; \fill [ white ] (0,-2.8) circle (.7) ; }
+            { blocked } { \fill [ \mrNextColor {#1} ] (0,0) circle (6) ; \draw [ white , line~width = .7pt ] (-3,0) -- (3,0) ; }
+            { ran } { \draw [ \mrNextColor {#1} , line~width = .6pt ] (-3.5,0) -- (-1,-2.8) -- (3.8,3) ; }
+          }
+      }
+  }
+\NewDocumentCommand \mrCellNextBadge { m }
+  { \mrCellBadge { \mrNextColor {#1} } { \mrNextIcon {#1} \, \mrNextWord {#1} } }
 \NewDocumentCommand \mrNotebookSummary { m } { \cs_if_exist_use:cF { mr@nbtop@ #1 } { \mr@nb@unknown { \mrNotebookUnknown } } }
 % the color of a state, for its frame, badge and step of the runs: \mrCellStateColor{state}{when it has none};
 % each state has a color of its own to redefine with \colorlet (\colorlet{mrcellstale}{blue}), darker than
@@ -1998,6 +2036,8 @@
 \colorlet{mrcellstale}{mrcellwarning}\colorlet{mrcelledited}{mrcellwarning}\colorlet{mrcelloutoforder}{mrcellwarning}
 \colorlet{mrcellrepeated}{mrcellwarning}\colorlet{mrcellmissing}{mrerror}\colorlet{mrcellnottop}{mrerror}
 \colorlet{mrcelltop}{mrfine!70!black}\colorlet{mrcellunknown}{black!60}\colorlet{mrcellruns}{black!60}
+\colorlet{mrnextsafe}{mrfine!70!black}\colorlet{mrnextstrands}{mrwarning!70!black}
+\colorlet{mrnextblocked}{mrerror}\colorlet{mrnextran}{black!55}
 \cs_gset:cpn { mr@cellcolor@stale } { mrcellstale }
 \cs_gset:cpn { mr@cellcolor@edited } { mrcelledited }
 \cs_gset:cpn { mr@cellcolor@out~of~order } { mrcelloutoforder }

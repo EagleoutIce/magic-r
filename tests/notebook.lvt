@@ -24,6 +24,12 @@
 \TEST{not answered yet}{\setbox0\hbox{\mrCellState{other}{C1}}\showbox0}
 \TEST{a flowR without the query}{\mrFlowrLacks{cell-order}{node flowR 2.17.13}\setbox0\hbox{\mrCellState{other}{C1}|\mrNotebookSummary{other}}\showbox0}
 \TEST{state colors}{\Typeset{\mrCellStateColor{stale}{x},\mrCellStateColor{edited}{x},\mrCellStateColor{out of order}{x},\mrCellStateColor{repeated}{x},\mrCellStateColor{missing}{x},\mrCellStateColor{not top to bottom}{x},\mrCellStateColor{up to date}{none}}}
+% the next steps of a session: a badge for the mark, why as a note, the bare mark, nothing before flowR answered
+\mrNotebookNext{run}{C1}{safe}{}
+\mrNotebookNext{run}{C3}{blocked}{needs \mrNextCode{x}, which \mrCellName{C4} provides}
+\TEST{next-step badges}{\Typeset{\mrCellNext{run}{C1}\mrCellNext{run}{C3}}}
+\TEST{next-step notes and marks}{\setbox0\hbox{\mrCellNextNote{run}{C3}|\mrCellNextNote{run}{C1}|\mrCellNextMark{run}{C3}}\showbox0}
+\TEST{next-step colors}{\typeout{COLORS: \mrNextColor{safe},\mrNextColor{strands},\mrNextColor{blocked},\mrNextColor{ran}}}
 % the listings of cells take the name of their cell, and their numbers go on from cell to cell
 \mrNotebook[numbers=continue]{cont}{a,b}
 \BeginBox{continued numbers}
