@@ -2569,7 +2569,7 @@ export const REQUESTS = {
 	lint:           r => [{ type: 'linter', ...Array.isArray(r.rules) && r.rules.length ? { rules: r.rules } : {} }],
 	arrows:         (r, flowr) => [dataflowQuery(flowr), { type: 'location-map' }],
 	// the listings of a notebook (block 'a,b,c') are its cells, the session the order they ran in
-	notebook:       (r, flowr) => [{ type: 'cell-order', cells: notebookCells(r), session: notebookSession(r), orders: 16 },
+	notebook:       (r, flowr) => [{ type: 'cell-order', cells: notebookCells(r), session: notebookSession(r), ...notebookEdited(r).length > 0 ? { edited: notebookEdited(r) } : {}, orders: 16 },
 		...r.counts && countsOrders(flowr) ? ASSUMPTIONS.map(([runs, moves]) => ({ type: 'cell-order', cells: notebookCells(r), runs, moves })) : []],
 	// the cell graph is a dataflow graph (what the cells read of each other), drawn as one, each cell framed
 	'cell-graph':   r => [{ type: 'cell-order', cells: notebookCells(r), graph: true }, { type: 'location-map' }],
@@ -2582,6 +2582,39 @@ const notebookCells = r => (r.files ?? []).map(f => ({ from: f.from, to: f.to })
 
 /** the cells a notebook request names in the order they ran ('a,b,a'), as indices of its cells */
 const notebookSession = r => String(r.session ?? '').split(',').map(x => (r.files ?? []).findIndex(f => f.name === x.trim())).filter(i => i >= 0);
+
+/** the cells a notebook request names as edited since they last ran ('a,c'), as indices of its cells */
+const notebookEdited = r => String(r.edited ?? '').split(',').map(x => (r.files ?? []).findIndex(f => f.name === x.trim())).filter(i => i >= 0);
+
+/**
+ * Why running a cell next (a next step of flowR's cell-order query, flowR 2.17.21 or later) has its mark,
+ * in TeX: the cells by \mrCellName, the names they need or change by \mrNextCode
+ */
+export function nextNote(s, name) {
+	const cell = c => `\\mrCellName{${name(c)}}`;
+	const cells = (cs, and = ' or ') => cs.length < 2 ? cs.map(cell).join('') : `${cs.slice(0, -1).map(cell).join(', ')}${and}${cell(cs.at(-1))}`;
+	const code = n => `\\mrNextCode{${texText(n)}}`;
+	const uniq = xs => [...new Set(xs)];
+	// a package by its name, not by the functions of it the cell calls
+	const needed = n => n.resource === 'package' ? uniq((n.anyOf ?? []).map(a => a.name)).map(code).join(' or ') || code(n.name)
+		: n.resource === 'file' || n.resource === 'state' ? `${n.resource} ${code(n.name)}` : code(n.name);
+	switch(s.mark) {
+		case 'blocked': {
+			const parts = uniq((s.missing ?? []).filter(n => !n.soft).map(n => n.providers.length === 0 ? `${needed(n)}, which no cell provides`
+				: `${needed(n)}, which ${n.providers.length > 1 ? 'either ' : ''}${cells(n.providers)} ${n.resource === 'package' ? 'attaches' : 'provides'}`));
+			return parts.length > 0 ? `needs ${parts.join('; ')}` : 'cannot run here in this order';
+		}
+		case 'strands': {
+			const stranded = s.stranded ?? [];
+			const stuck = uniq((s.stuck ?? []).map(needed));
+			return `strands the notebook, as ${cells(stranded, ' and ')} still need${stranded.length === 1 ? 's' : ''} ${stuck.length > 0 ? stuck.join(', ') : 'what no cell provides any more'}`;
+		}
+		case 'ran':
+			return s.unblocks?.length ? `running it again unblocks ${cells(s.unblocks, ' and ')}` : '';
+		default:
+			return (s.changes ?? []).map(c => `redefines ${code(c.symbol.name)}, which ${cells(c.seenBy, ' and ')} read${c.seenBy.length === 1 ? 's' : ''}`).join('; ');
+	}
+}
 
 /**
  * What the cell-order query of flowR says about the cells of a notebook: for each cell, what its run in the
@@ -2614,6 +2647,7 @@ export function notebookTexts(r, answer) {
 	const session = notebookSession(r);
 	const runs = i => session.flatMap((c, k) => c === i ? [k + 1] : []).join(',');
 	return [...names.map((n, i) => `\\mrNotebookCell{${r.name}}{${n}}{${states.get(i)?.state ?? ''}}{${texText(top(i))}}{${texText(why(states.get(i)))}}{${runs(i)}}`),
+		...(res.nextSteps ?? []).map(s => `\\mrNotebookNext{${r.name}}{${name(s.cell)}}{${s.mark}}{${nextNote(s, name)}}`),
 		...session.map((c, k) => `\\mrNotebookRun{${r.name}}{${name(c)}}{${session.lastIndexOf(c) === k ? states.get(c)?.state ?? '' : ''}}`),
 		`\\mrNotebookTop{${r.name}}{${[...failing.keys()].map(name).join(',')}}{${failing.size > 0 ? order.map(name).join(',') : ''}}`,
 		...r.counts ? ASSUMPTIONS.flatMap(([runs, moves], k) => {

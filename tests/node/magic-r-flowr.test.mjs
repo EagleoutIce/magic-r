@@ -500,6 +500,27 @@ test('the linter marks the columns of its findings, backtick names link at their
 		'\\mrNotebookRun{run}{C1}{up to date}', '\\mrNotebookRun{run}{C3}{}', '\\mrNotebookRun{run}{C2}{up to date}', '\\mrNotebookRun{run}{C4}{stale}', '\\mrNotebookRun{run}{C3}{out of order}',
 		'\\mrNotebookTop{run}{C2}{C1,C3,C2,C4}'
 	]);
+	// the next steps of the session (flowR 2.17.21 or later): a mark for each cell and why, the cells by name
+	const pkg = { name: 'ggplot', resource: 'package', anyOf: [{ name: 'ggplot2' }, { name: 'ggplot2' }], providers: [0] };
+	const data = { name: 'data', resource: 'variable', anyOf: [], providers: [1, 3] };
+	const nextAnswer = { 'cell-order': { results: [{ ...nbAnswer['cell-order'].results[0], nextSteps: [
+		{ cell: 0, mark: 'safe' },
+		{ cell: 1, mark: 'ran', unblocks: [3] },
+		{ cell: 2, mark: 'blocked', missing: [pkg, data] },
+		{ cell: 3, mark: 'strands', stranded: [1, 2], stuck: [data, data] }
+	] }] } };
+	const next = m.notebookTexts(nb, nextAnswer).filter(t => t.startsWith('\\mrNotebookNext'));
+	assert.deepEqual(next, [
+		'\\mrNotebookNext{run}{C1}{safe}{}',
+		'\\mrNotebookNext{run}{C2}{ran}{running it again unblocks \\mrCellName{C4}}',
+		'\\mrNotebookNext{run}{C3}{blocked}{needs \\mrNextCode{ggplot2}, which \\mrCellName{C1} attaches; \\mrNextCode{data}, which either \\mrCellName{C2} or \\mrCellName{C4} provides}',
+		'\\mrNotebookNext{run}{C4}{strands}{strands the notebook, as \\mrCellName{C2} and \\mrCellName{C3} still need \\mrNextCode{data}}'
+	]);
+	assert.equal(m.nextNote({ cell: 0, mark: 'safe', changes: [{ symbol: { name: 'data' }, seenBy: [2] }] }, i => `C${i + 1}`),
+		'redefines \\mrNextCode{data}, which \\mrCellName{C3} reads');
+	// cells edited since their last run go along with the session
+	assert.deepEqual(m.REQUESTS.notebook({ ...nb, edited: 'C2' }, {})[0].edited, [1]);
+	assert.equal(m.REQUESTS.notebook(nb, {})[0].edited, undefined);
 	// the key counts: one more cell-order query per assumption on how cells run, and its count
 	const counted = { ...nb, counts: true };
 	assert.equal(m.REQUESTS.notebook(counted, { countsOrders: false }).length, 1);
