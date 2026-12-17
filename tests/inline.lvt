@@ -11,6 +11,7 @@
 \setbox0\hbox{\bmr{x %in% y + df$a & b^2 ~ c_1 # mean} \bmr{\(z) "a\nb"}}
 \TEST{in an argument}{\Typeset{\bmr{x \%in\% y + df\$a \# mean}}}
 \TEST{dollar placeholder}{\setbox0\hbox{\bmr{df:dollar:a :dollar:x}}\setbox2\hbox{\bmr{df$a $x}}%
-  \TYPE{width \the\wd0\space vs. \the\wd2}\setbox0\hbox{\bmr{:dollar:}}\TYPE{alone \the\wd0}}
+  \TYPE{same width: \ifdim\wd0=\wd2 yes\else no\fi}%
+  \setbox0\hbox{\bmr{:dollar:}}\setbox2\hbox{\bmr{$}}\TYPE{alone same width: \ifdim\wd0=\wd2 yes\else no\fi}}
 \TEST{dollar placeholder in an argument}{\Typeset{\bmr{x \%in\% df:dollar:a}}}
 \END
