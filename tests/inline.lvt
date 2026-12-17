@@ -1,5 +1,5 @@
 % Inline code reads its argument verbatim, within another argument the
-% escaped characters still work.
+% escaped characters still work; ':dollar:' stands for '$'.
 \input{regression-test}
 \documentclass{article}
 \usepackage[database=testlinks,flowr=off]{magic-r}
@@ -10,4 +10,7 @@
 \SEPARATOR\TYPE{TEST: verbatim}
 \setbox0\hbox{\bmr{x %in% y + df$a & b^2 ~ c_1 # mean} \bmr{\(z) "a\nb"}}
 \TEST{in an argument}{\Typeset{\bmr{x \%in\% y + df\$a \# mean}}}
+\TEST{dollar placeholder}{\setbox0\hbox{\bmr{df:dollar:a :dollar:x}}\setbox2\hbox{\bmr{df$a $x}}%
+  \TYPE{width \the\wd0\space vs. \the\wd2}\setbox0\hbox{\bmr{:dollar:}}\TYPE{alone \the\wd0}}
+\TEST{dollar placeholder in an argument}{\Typeset{\bmr{x \%in\% df:dollar:a}}}
 \END

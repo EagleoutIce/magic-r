@@ -10,3 +10,17 @@ TEST 1: in an argument
 LINK: https://stat.ethz.ch/R-manual/R-devel/library/base/html/match.html
 LINK: https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Fdist.html
 ============================================================
+============================================================
+TEST 2: dollar placeholder
+============================================================
+LINK: https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Fdist.html
+LINK: https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Fdist.html
+width 36.74721ptvs. 36.74721pt
+alone 5.24872pt
+============================================================
+============================================================
+TEST 3: dollar placeholder in an argument
+============================================================
+LINK: https://stat.ethz.ch/R-manual/R-devel/library/base/html/match.html
+LINK: https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Fdist.html
+============================================================

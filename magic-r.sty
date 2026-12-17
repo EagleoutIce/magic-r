@@ -828,9 +828,18 @@
 \def\mr@verbatim{\begingroup\let\do\@makeother\do\%\do\#\do\$\do\&\do\^\do\_\do\~\do\\%
   \catcode`\^^M=10 \mr@verbatim@}
 \def\mr@verbatim@#1{\@ifnextchar[{\mr@verbatim@o#1}{\mr@verbatim@o#1[]}}
+% ':dollar:' stands for '$', so that editors do not take it for the start of math
+\def\mr@verbatim@o#1[#2]#3{\endgroup\def\mr@inline@code{#3}\mr@placeholders\mr@inline@code
+  \expandafter\mr@verbatim@do\expandafter{\mr@inline@code}{#1}{#2}}
 % no thin space of xlistings before the code right after a character, as in '(\bmr{x})'
-\def\mr@verbatim@o#1[#2]#3{\endgroup\ifnum\lastnodetype=\z@{\let\xlst@inline@lead\relax
-  \let\xlst@inline@lead@prepare\relax#1[#2]{#3}}\else#1[#2]{#3}\fi}
+\def\mr@verbatim@do#1#2#3{\ifnum\lastnodetype=\z@{\let\xlst@inline@lead\relax
+  \let\xlst@inline@lead@prepare\relax#2[#3]{#1}}\else#2[#3]{#1}\fi}
+% the placeholder with the catcodes of the document (letters and an 'other' colon)
+\def\mr@ph@dollar{:dollar:}
+\ExplSyntaxOn
+\cs_new_protected:Npn \mr@placeholders #1
+  { \exp_args:NNVV \tl_replace_all:Nnn #1 \mr@ph@dollar \mr@dollar }
+\ExplSyntaxOff
 \def\mr@inlinewrap#1{\expandafter\let\csname mr@inline@#1\expandafter\endcsname\csname#1\mrLanguage\endcsname
   \expandafter\protected\expandafter\edef\csname#1\mrLanguage\endcsname{\noexpand\mr@verbatim
     \expandafter\noexpand\csname mr@inline@#1\endcsname}}

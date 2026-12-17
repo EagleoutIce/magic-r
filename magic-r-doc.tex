@@ -455,6 +455,8 @@ unit <- function(x) (x - min(x)) / diff(range(x))
 escape: \code|\bmr{x %in% y$z}| gives \bmr{x %in% y$z}. Within the argument of another
 command (\code|\textbf{\bmr{...}}|) \TeX{} has read the characters already: write \TT{\textbackslash\%},
 \TT{\textbackslash\#}, and \TT{\textbackslash\$} there, and \TT{\textbackslash\textbackslash} for a backslash.
+Editors take a lone \TT{\$} for the start of math, so in any inline code \TT{:dollar:} stands for
+\TT{\$}: \code|\bmr{df:dollar:mean}| gives \bmr{df:dollar:mean}, inside other arguments as well.
 
 \subsection{Indexing Symbols}\label{sec:index}
 \needsnothing{} The key \key{mrindex} (or the option \TT{index} for all listings) writes plain R with
