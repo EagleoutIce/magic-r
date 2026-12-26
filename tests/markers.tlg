@@ -15,3 +15,14 @@ MARK: mrerror
 MARK: mrerror
 MARK: mrerror
 MARK: mrinfo
+MARK: mrdeleted
+TARGET: mr.2.z
+MARK: mrdeleted
+MARK: mrdeleted
+COPY: <-
+MARK: mrdeleted
+MARK: mrdeleted
+LINK: https://stat.ethz.ch/R-manual/R-devel/library/base/html/sum.html
+MARK: mrdeleted
+MARK: mrdeleted
+MARK: mrdeleted

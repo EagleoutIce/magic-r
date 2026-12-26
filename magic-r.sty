@@ -672,10 +672,13 @@
   {{\csname mr@style@#2\endcsname#3}}\fi}
 
 % |warn|, |err|, and |info| put a soft band behind every token they span,
-% even over several lines, and keep the colors and links of the tokens
+% even over several lines, and keep the colors and links of the tokens;
+% |del| crosses the tokens out instead of underlining the band
 \definecolor{mrwarning}{HTML}{DF8E1D}
 \definecolor{mrerror}{HTML}{D20F39}
 \definecolor{mrinfo}{HTML}{1E66F5}
+\definecolor{mrdeleted}{HTML}{D20F39}
+\def\mr@deleted{mrdeleted}
 \let\mr@marking\@empty\let\mr@markcolor\@empty
 \def\mr@startmark#1{\def\mr@marking{#1}}
 \def\mr@markall{\ifx\mr@marking\@empty\let\mr@markcolor\@empty\else\let\mr@markcolor\mr@marking\fi
@@ -683,8 +686,12 @@
 \newbox\mr@markbox
 \def\mr@mark#1{\setbox\mr@markbox\hbox{\begingroup\mr@underlinefalse\mr@markedstyle{#1}\endgroup}%
   \rlap{\color{\mr@markcolor!16}\rule[-\dp\strutbox]{\wd\mr@markbox}{\dimexpr\ht\strutbox+\dp\strutbox}}%
-  \rlap{\color{\mr@markcolor!70}\rule[-\dp\strutbox]{\wd\mr@markbox}{.6pt}}%
-  \box\mr@markbox}
+  \ifx\mr@markcolor\mr@deleted
+    \rlap{\copy\mr@markbox}{\color{\mr@markcolor!80}\rule[.62ex]{\wd\mr@markbox}{.5pt}}%
+  \else
+    \rlap{\color{\mr@markcolor!70}\rule[-\dp\strutbox]{\wd\mr@markbox}{.6pt}}%
+    \box\mr@markbox
+  \fi}
 \lst@AddToHook{Output}{\mr@markall}
 \lst@AddToHook{OutputOther}{\mr@markall}
 
@@ -769,6 +776,7 @@
   moredelim=**[is][{\mr@startmark{mrwarning}}]{|warn|}{|warn|},
   moredelim=**[is][{\mr@startmark{mrerror}}]{|err|}{|err|},
   moredelim=**[is][{\mr@startmark{mrinfo}}]{|info|}{|info|},
+  moredelim=**[is][{\mr@startmark{mrdeleted}}]{|del|}{|del|},
   moredelim=[is][{}]{|plain|}{|plain|},
   moredelim=[is][{\color{lightgray}}]{|dim|}{|dim|},
   escapeinside={!*}{*!},
@@ -2979,12 +2987,12 @@
 .mr$q <- function(marker, ctx, file, mode, lines) { writeLines(c("", paste0("@@mr:", marker, "@@"))); e <- .mr$env(ctx, file);
   t0 <- proc.time()[[3]]; err <- FALSE; .mr$w <- 0;
   if (mode == "session") { buf <- character(); for (l in lines) { if (!length(buf) && !nzchar(trimws(l))) next; buf <- c(buf, l);
-    p <- tryCatch(parse(text = gsub("![*].*?[*]!|[|](dim|warn|err|info|plain)[|]", "", buf, perl = TRUE), keep.source = FALSE), error = function(c) if (grepl("end of input", conditionMessage(c))) NULL else c);
+    p <- tryCatch(parse(text = gsub("![*].*?[*]!|[|](dim|warn|err|info|del|plain)[|]", "", buf, perl = TRUE), keep.source = FALSE), error = function(c) if (grepl("end of input", conditionMessage(c))) NULL else c);
     if (is.null(p)) next; .mr$prompts(buf); buf <- character();
     if (inherits(p, "error")) { err <- TRUE; writeLines(paste0(":out:Error: ", .mr$one(conditionMessage(p)))) } else for (x in p) err <- .mr$run(x, e, "print", ":out:") || err;
     writeLines("@@step@@") };
     if (length(buf)) { .mr$prompts(buf); err <- TRUE; writeLines(c(":out:Error: incomplete input", "@@step@@")) };
-    .mr$needs(gsub("![*].*?[*]!|[|](dim|warn|err|info|plain)[|]", "", lines, perl = TRUE)) }
+    .mr$needs(gsub("![*].*?[*]!|[|](dim|warn|err|info|del|plain)[|]", "", lines, perl = TRUE)) }
   else { p <- tryCatch(parse(text = lines, keep.source = FALSE), error = function(c) c);
     if (inherits(p, "error")) { err <- TRUE; writeLines(paste("Error:", .mr$one(conditionMessage(p)))) }
     else for (i in seq_along(p)) err <- .mr$run(p[[i]], e, if (mode != "yield") mode else if (i < length(p)) "silent" else "last", "") || err };
@@ -3295,7 +3303,7 @@
   }
 % a line of the session for the playground: without escapes and marks, the prompts of R's console
 \str_new:N \l__mr_play_line_str
-\regex_const:Nn \c__mr_play_marks_regex { \!\*.*?\*\! | \|(?:dim|warn|err|info|plain)\| }
+\regex_const:Nn \c__mr_play_marks_regex { \!\*.*?\*\! | \|(?:dim|warn|err|info|del|plain)\| }
 \cs_new_protected:Npn \__mr_session_play_input:n #1
   {
     \str_set:Nn \l__mr_play_line_str {#1}

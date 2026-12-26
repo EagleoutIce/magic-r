@@ -11,6 +11,8 @@
 x <- |warn|sum(1)|warn| + |err|mean(
   2)|err| + |info|y|info|
 |plain|paste|plain|
+|del|z <- sum(
+  3)|del|
 \end{mr}
 \EndBox
 \END

@@ -504,11 +504,13 @@ Selecting them copies the original text. Operators such as \TT{\%in\%} stay as t
 
 \subsection{Marking Code}
 \TT{|warn|...|warn|}, \TT{|err|...|err|}, and \TT{|info|...|info|} put a band behind what they
-enclose, also over several lines, and keep its links. \TT{|plain|...|plain|} and \TT{|dim|...|dim|}
+enclose, also over several lines, and keep its links. \TT{|del|...|del|} crosses code out to show that
+an edit removes it, but like all marks, it only changes the look: flowR and R still see the code. \TT{|plain|...|plain|} and \TT{|dim|...|dim|}
 typeset code plainly or dimmed, \TT{!*...*!} escapes to \LaTeX{} (not in inline code). flowR
 reads an escape as its text: \TT{!*\textbackslash textbf\{x\}*!} is \TT{x}.
 \begin{mrdemo}
 y <- |warn|sapply(x, mean)|warn| + |err|undefined_thing|err|
+|del|y[y > 5] <- NA|del|
 \end{mrdemo}
 
 \section{Analyzing with flowR}\label{sec:flowr}
